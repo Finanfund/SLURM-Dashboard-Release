@@ -1,0 +1,147 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "slurm-dashboard-local"
+version = "21.0.0"
+description = "Windows-controlled SLURM dashboard with a Slurm cluster agent"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+license = { text = "MIT" }
+authors = [{ name = "SLURM Dashboard contributors" }]
+dependencies = [
+  "msgpack>=1.1,<2",
+  "pydantic>=2.11,<3",
+  "zstandard>=0.23,<1",
+]
+
+[project.optional-dependencies]
+windows = [
+  "fastapi>=0.115,<1",
+  "httpx>=0.28,<1",
+  "itsdangerous>=2.2,<3",
+  "jinja2>=3.1,<4",
+  "platformdirs>=4.3,<5",
+  "playwright>=1.52,<2",
+  "psutil>=7,<8",
+  "python-multipart>=0.0.20,<1",
+  "uvicorn>=0.34,<1",
+  "websockets>=15,<16",
+]
+cluster = [
+  "fastapi>=0.115,<1",
+  "paramiko>=3.5,<4",
+  "psutil>=7,<8",
+  "python-multipart>=0.0.20,<1",
+  "uvicorn>=0.34,<1",
+]
+dev = [
+  "hypothesis>=6.130,<7",
+  "mypy>=1.15,<2",
+  "pytest>=8.3,<9",
+  "pytest-asyncio>=0.26,<1",
+  "ruff>=0.11,<1",
+]
+build = [
+  "pyinstaller>=6.13,<7",
+]
+
+[project.scripts]
+slurm-dashboard-local = "slurm_dashboard.windows_host.cli:main"
+slurm-dashboard-agent = "slurm_dashboard.cluster_agent.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+slurm_dashboard = ["py.typed"]
+
+[tool.pytest.ini_options]
+addopts = "-ra"
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# This module is a minimal semantic port of the proven v3 collector. Keep its
+# control flow and user-facing Chinese messages stable; still enforce imports
+# and undefined-name checks.
+"src/slurm_dashboard/cluster_agent/legacy_collector.py" = [
+  "E501",
+  "UP",
+  "B",
+  "SIM",
+  "RUF",
+]
+# These modules are also semantic ports of the proven v3 file backend.  Keep
+# their algorithms stable while enforcing imports and undefined names.
+"src/slurm_dashboard/cluster_agent/file_access.py" = [
+  "E501",
+  "E731",
+  "UP",
+  "B",
+  "SIM",
+  "RUF",
+]
+"src/slurm_dashboard/cluster_agent/file_metadata_cache.py" = [
+  "E501",
+  "UP",
+  "B",
+  "SIM",
+  "RUF",
+]
+"src/slurm_dashboard/cluster_agent/file_ops.py" = [
+  "E501",
+  "UP",
+  "B",
+  "SIM",
+  "RUF",
+]
+"src/slurm_dashboard/cluster_agent/file_safety.py" = [
+  "E501",
+  "UP",
+  "B",
+  "SIM",
+  "RUF",
+]
+"src/slurm_dashboard/cluster_agent/remote_file_helper.py" = [
+  "E501",
+  "UP",
+  "B",
+  "SIM",
+  "RUF",
+]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+packages = ["slurm_dashboard"]
+
+[[tool.mypy.overrides]]
+# The migrated collector intentionally preserves the v3 implementation's
+# dynamic dictionaries.  The typed adapter is the enforced contract boundary.
+module = "slurm_dashboard.cluster_agent.legacy_collector"
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+# The migrated v3 file backend is dynamically typed; file_gateway.py remains
+# the strict Agent-facing boundary.
+module = [
+  "slurm_dashboard.cluster_agent.file_access",
+  "slurm_dashboard.cluster_agent.file_metadata_cache",
+  "slurm_dashboard.cluster_agent.file_ops",
+  "slurm_dashboard.cluster_agent.file_safety",
+  "slurm_dashboard.cluster_agent.remote_file_helper",
+]
+ignore_errors = true

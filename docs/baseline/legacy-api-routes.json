@@ -1,0 +1,200 @@
+{
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "method": "GET",
+      "path": "/_internal/markdown-print/{token}"
+    },
+    {
+      "method": "GET",
+      "path": "/_internal/markdown-print/{token}/asset"
+    },
+    {
+      "method": "POST",
+      "path": "/api/bash"
+    },
+    {
+      "method": "GET",
+      "path": "/api/bookmarks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/bookmarks"
+    },
+    {
+      "method": "POST",
+      "path": "/api/cache/clear"
+    },
+    {
+      "method": "GET",
+      "path": "/api/cache/stats"
+    },
+    {
+      "method": "GET",
+      "path": "/api/directory-sizes"
+    },
+    {
+      "method": "GET",
+      "path": "/api/disk-info"
+    },
+    {
+      "method": "GET",
+      "path": "/api/file-content"
+    },
+    {
+      "method": "POST",
+      "path": "/api/file-delete"
+    },
+    {
+      "method": "GET",
+      "path": "/api/file-download"
+    },
+    {
+      "method": "GET",
+      "path": "/api/file-info"
+    },
+    {
+      "method": "POST",
+      "path": "/api/file-mkdir"
+    },
+    {
+      "method": "GET",
+      "path": "/api/file-preview"
+    },
+    {
+      "method": "POST",
+      "path": "/api/file-rename"
+    },
+    {
+      "method": "POST",
+      "path": "/api/file-save"
+    },
+    {
+      "method": "GET",
+      "path": "/api/file-targets"
+    },
+    {
+      "method": "POST",
+      "path": "/api/file-transfer"
+    },
+    {
+      "method": "GET",
+      "path": "/api/file-tree"
+    },
+    {
+      "method": "POST",
+      "path": "/api/file-upload"
+    },
+    {
+      "method": "GET",
+      "path": "/api/files"
+    },
+    {
+      "method": "GET",
+      "path": "/api/folder-download"
+    },
+    {
+      "method": "GET",
+      "path": "/api/history-jobs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/history/batch"
+    },
+    {
+      "method": "GET",
+      "path": "/api/history/job/{job_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/history/node/{node_name}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/job/{job_id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/job/{job_id}/cancel"
+    },
+    {
+      "method": "GET",
+      "path": "/api/job/{job_id}/numa"
+    },
+    {
+      "method": "GET",
+      "path": "/api/log/{job_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/login-node/info"
+    },
+    {
+      "method": "POST",
+      "path": "/api/login-node/kill"
+    },
+    {
+      "method": "GET",
+      "path": "/api/login-node/progress/{request_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/api/login-node/targets"
+    },
+    {
+      "method": "POST",
+      "path": "/api/markdown-export"
+    },
+    {
+      "method": "POST",
+      "path": "/api/sbatch"
+    },
+    {
+      "method": "POST",
+      "path": "/api/server/pause"
+    },
+    {
+      "method": "POST",
+      "path": "/api/server/resume"
+    },
+    {
+      "method": "GET",
+      "path": "/api/server/status"
+    },
+    {
+      "method": "POST",
+      "path": "/api/server/stop"
+    },
+    {
+      "method": "GET",
+      "path": "/api/settings"
+    },
+    {
+      "method": "POST",
+      "path": "/api/settings"
+    },
+    {
+      "method": "GET",
+      "path": "/api/snapshot"
+    },
+    {
+      "method": "GET",
+      "path": "/login"
+    },
+    {
+      "method": "POST",
+      "path": "/login"
+    },
+    {
+      "method": "POST",
+      "path": "/logout"
+    },
+    {
+      "method": "WS",
+      "path": "/ws"
+    }
+  ]
+}

@@ -1,28 +1,68 @@
-.cache/
+# Project-local toolchains and environments
+.toolchain/
+.venv/
+.uv-cache/
+
+# Python
 __pycache__/
+*.egg-info/
 *.py[cod]
-*.log
-*.pid
-
-# Local runtime settings
-user_settings.json
-.env
-
-# Python tooling cache
+*.pyd
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
 .coverage
 htmlcov/
 
-# Virtual environments
-.venv/
-venv/
-env/
+# Runtime state and user data
+.runtime/
+runtime/
+data/
+logs/
+*.sqlite3
+*.sqlite3-*
+*.partial
+*.db
+*.log
+*.jsonl
+*.sqlite
+*.sqlite-*
+credentials.json
+remote-credentials.json
+cluster-lifecycle.json
+user_settings.json
+settings.json
+*.deployment.json
+release-token
 
-# Editor / OS temp files
-.DS_Store
+# Build output
+build/
+dist/
+dist-*/
+*.spec
+!packaging/windows/*.spec
+wheelhouse/
+
+# Local profiles and credentials
+.env
+.env.*
+!.env.example
+profiles/
+*.key
+*.pem
+*.pfx
+*.p12
+id_ed25519*
+id_rsa*
+known_hosts
+
+# Editor and OS noise
+.idea/
+.vscode/
 Thumbs.db
-*.swp
-*.swo
-*~
+Desktop.ini
+
+# Test and QA artifacts
+artifacts/
+playwright-report/
+test-results/

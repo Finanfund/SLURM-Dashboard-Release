@@ -1,0 +1,53 @@
+"""OS-neutral browser and collector settings shared by Host and Agent."""
+
+from __future__ import annotations
+
+from typing import Any
+
+DEFAULT_SETTINGS: dict[str, Any] = {
+    "historyDurationMin": 60,
+    "refreshIntervalSec": 10,
+    "memoryBufferTimeoutSec": 300,
+    "backendRunLocation": "servicelow",
+    "showJobCurves": False,
+    "showFolderSizes": False,
+    "directorySizeTimeoutSec": 30,
+    "maxCacheMB": 1000,
+    "cacheRetainDate": "",
+    "bookmarks": [],
+    "historyTrackUsers": "",
+    "clusterUsername": "",
+    "jobMemoryShowCache": False,
+    "gpuMonitorEnabled": True,
+    "nodeProcessMonitorEnabled": True,
+    "nodeProcessLimit": 100,
+    "historyJobDisplayLimit": 100,
+    "loginNodeMonitorTarget": "mgmt",
+    "loginNodeAutoMonitorEnabled": False,
+    "loginNodeAutoMonitorIntervalSec": 30,
+    "loginNodeDetailedCommands": False,
+    "loginNodeExcludeRoot": True,
+    "filePreviewZoomStep": 10,
+    "fileBrowserDoubleClickOpen": True,
+    "fileBrowserShowCheckboxes": True,
+    "fileBrowserVisibleActions": ["download", "delete", "run", "copy", "move", "favorite"],
+    "fileBrowserVisibleToolbarItems": [
+        "parent",
+        "back",
+        "forward",
+        "home",
+        "refresh",
+        "folderSizes",
+        "bookmarks",
+        "copy",
+        "move",
+        "favorite",
+        "download",
+        "run",
+        "delete",
+        "sidebar",
+        "filter",
+    ],
+    "nodeVisibility": {},
+    "theme": "dark",
+}

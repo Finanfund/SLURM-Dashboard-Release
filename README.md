@@ -1,179 +1,46 @@
-# SLURM Dashboard
+# 科研资源管理器 · SLURM Dashboard
 
-A lightweight FastAPI web dashboard for monitoring SLURM clusters. It shows
-cluster partitions, nodes, jobs, job logs, historical charts, login-node
-processes, and a browser-based file manager for a configured directory.
+用浏览器查看 Slurm 集群、作业和历史核时，也可以浏览本机与集群文件、预览 Markdown、查看日志并在两端传输文件。界面主要使用中文。
 
-The frontend is plain JavaScript served by FastAPI. There is no npm or webpack
-build step.
+**v21 是源码发行版。** Windows Host 负责网页和长期历史，Linux Agent 在 Slurm 作业内采样。两端通过 SSH 隧道通信。旧版的单机启动脚本不再适用。首次运行只启动本地界面，集群管理和远程访问默认关闭。没有连接 Agent 时，集群视图没有实时数据。
 
-## Features
+[English quick start](#english-quick-start) · [部署指南](docs/DEPLOYMENT.md) · [环境变量示例](.env.example)
 
-- Real-time cluster snapshots over WebSocket
-- Partition, node, and job views backed by `sinfo`, `squeue`, and `scontrol`
-- Optional cgroup-based CPU, memory, and NUMA metrics collected over SSH
-- Job log tailing for a configured cluster username
-- Historical node/job charts persisted in local cache files
-- File browser with upload, download, edit, delete, mkdir, and sbatch helpers
-- Login-node process view with optional process termination
-- Password-protected web UI using a server-side session
+## 在 Windows 上启动
 
-## Requirements
+在解压后的项目根目录打开 PowerShell，使用 Python 3.11 或 3.12。以下示例使用 3.12。
 
-- Linux management/login node with access to SLURM CLI tools
-- Python 3.9 or newer
-- SSH access from the dashboard host to compute nodes
-- Python packages listed in `requirements.txt`
-- Optional: `paramiko` for faster persistent SSH collection; without it the app
-  falls back to system `ssh`
-
-Install dependencies:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[windows]"
+.\scripts\run_windows.ps1
 ```
 
-## Configuration
+打开 [http://127.0.0.1:8080](http://127.0.0.1:8080)，用终端首次显示的随机密码登录。如果端口已占用，可运行 `.\scripts\run_windows.ps1 -Port 18080` 并改用相应地址。启动脚本默认将本机凭据、历史和缓存存放在 `.runtime/dev-data/`。请妥善保管该目录，分享源码时不要打包它。
 
-This release intentionally ships without a default password, default port,
-default cluster username, or recorded user settings.
+如需 Markdown 转 PDF，另行运行 `.\scripts\install_playwright.ps1`。网页依赖已随源码附带，使用界面无需 Node.js。
 
-Required:
+## 项目结构
 
-```bash
-export DASHBOARD_PASSWORD='a-long-random-password'
-export DASHBOARD_PORT=9000
-```
+| 路径 | 主要职责 |
+| --- | --- |
+| [windows_host](src/slurm_dashboard/windows_host) | FastAPI、WebSocket、身份验证、SSH、文件传输、历史归档和 PDF |
+| [web](src/slurm_dashboard/windows_host/web) | HTML 模板、JavaScript、CSS 和本地前端依赖 |
+| [cluster_agent](src/slurm_dashboard/cluster_agent) | Slurm 查询、节点探针、作业操作、文件服务、数据暂存和作业续期 |
+| [shared](src/slurm_dashboard/shared) | 两端共用的数据模型、传输协议和作业标识解析 |
+| [packaging](packaging) 和 [scripts](scripts) | Windows 打包、Linux 离线包构建和清单校验 |
+| [tests](tests) | 协议、持久化、前端行为、文件边界和两端接口测试 |
 
-Common optional settings:
+## 接入自己的集群
 
-```bash
-export DASHBOARD_HOST=127.0.0.1
-export DASHBOARD_FILE_BROWSER_ROOT=/path/to/cluster/home
-export DASHBOARD_CLUSTER_NAME='SLURM HPC Cluster'
-```
+仓库里的主机、用户名、节点和分区都是示例。先按[部署指南](docs/DEPLOYMENT.md)调整节点清单、SSH 和文件访问范围，再构建 Agent。连接后，页面上的作业和文件操作会以配置的账户实际执行。请只在获准使用的环境中启用这些功能。
 
-`DASHBOARD_FILE_BROWSER_ROOT` defaults to the current user's home directory.
-Write operations in the file browser are restricted to that root. The read-only
-directory tree can still inspect readable paths outside it, but destructive file
-operations are blocked outside the configured root.
+## English quick start
 
-Runtime UI settings are saved to `user_settings.json`, which is intentionally
-ignored by git.
+This source release pairs a Windows web host with a Linux agent running inside a Slurm allocation. The host owns the UI, SSH connection and historical database. The agent samples nodes, buffers events and handles cluster operations. The UI is primarily in Chinese.
 
-## Run
+Run the three PowerShell commands above with Python 3.12, then sign in at `http://127.0.0.1:8080` using the generated first-run password. Local mode starts without a cluster. To connect a site, adapt the sample partition catalog and SSH settings, supply a Linux runtime, and build an agent bundle. See [deployment notes](docs/DEPLOYMENT.md#site-adaptation-checklist). No credentials, live data, runtime binaries or configured cluster are included.
 
-One-shot launcher:
+## 许可证
 
-```bash
-DASHBOARD_PASSWORD='a-long-random-password' bash launch.sh start 9000
-```
-
-Using environment variables:
-
-```bash
-export DASHBOARD_PASSWORD='a-long-random-password'
-export DASHBOARD_PORT=9000
-bash launch.sh start
-```
-
-Foreground mode without the launcher:
-
-```bash
-export DASHBOARD_PASSWORD='a-long-random-password'
-python3 app.py --host 127.0.0.1 --port 9000
-```
-
-Background mode with the Python helper:
-
-```bash
-python3 start.py --port 9000 --password 'a-long-random-password'
-```
-
-Stop or inspect the service:
-
-```bash
-bash launch.sh status
-bash launch.sh stop
-python3 stop.py
-```
-
-## Remote Access
-
-For a cluster login node, keep the dashboard bound to localhost and forward it
-through SSH:
-
-```bash
-ssh -N -L 9000:<dashboard-hostname>:9000 <user>@<gateway>
-```
-
-Then open:
-
-```text
-http://127.0.0.1:9000
-```
-
-## Validation
-
-Run the lightweight release smoke check:
-
-```bash
-python3 scripts/smoke_check.py
-```
-
-The smoke check compiles the Python sources, verifies sanitized defaults, and
-tests the login/auth flow without starting SLURM or SSH collection.
-
-For a live cluster check:
-
-```bash
-export DASHBOARD_PASSWORD='a-long-random-password'
-bash launch.sh start 9000
-curl -I http://127.0.0.1:9000/login
-bash launch.sh stop
-```
-
-## Runtime Files
-
-These files and directories are created locally and should not be committed:
-
-- `.cache/`
-- `user_settings.json`
-- `server.log`
-- `.dashboard.pid`
-- Python/tooling caches such as `__pycache__/` and `.pytest_cache/`
-
-## Security Notes
-
-- Set a strong `DASHBOARD_PASSWORD` before starting the service.
-- Prefer `DASHBOARD_HOST=127.0.0.1` with SSH tunneling.
-- Do not publish `user_settings.json`, logs, cache files, screenshots with real
-  job data, or cluster-specific helper scripts.
-- Review the file-browser root carefully before enabling write operations for
-  other users.
-- The dashboard can run `scancel`, `sbatch`, shell scripts, file writes, and
-  process termination through the web UI after login. Treat it as an operator
-  tool, not as an anonymous public website.
-
-## Repository Layout
-
-```text
-.
-├── app.py                 # FastAPI application, routes, auth, WebSocket
-├── collector.py           # SLURM, SSH, cgroup, history, and file helpers
-├── config.py              # Environment and runtime settings
-├── launch.sh              # Bash start/stop/status helper
-├── start.py               # Python background/foreground launcher
-├── stop.py                # Python stop helper
-├── requirements.txt       # Python dependencies
-├── scripts/smoke_check.py # Lightweight release validation
-├── static/                # CSS and JavaScript
-└── templates/             # Jinja2 HTML templates
-```
-
-## License
-
-No license file is included in this release. Add the license you intend to use
-before advertising the repository as reusable open-source software.
+项目代码采用 [MIT](LICENSE) 许可证。第三方前端库、字体和相关代码保留各自的许可证，详见[第三方组件清单](src/slurm_dashboard/windows_host/web/static/vendor/THIRD_PARTY_LICENSES.md)。

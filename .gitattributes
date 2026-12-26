@@ -1,0 +1,19 @@
+* text=auto eol=lf
+
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.zip binary
+*.gz binary
+
+# Vendored/minified upstream assets are preserved byte-for-byte.
+src/slurm_dashboard/windows_host/web/static/vendor/** -whitespace

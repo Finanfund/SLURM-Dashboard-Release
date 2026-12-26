@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ cluster_name }}</title>
+<link rel="icon" href="/static/img/favicon.ico">
+<link href="/static/vendor/bootstrap/5.3.3/bootstrap.min.css" rel="stylesheet">
+<link href="/static/vendor/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="/static/css/style.css?v=67" rel="stylesheet">
+<link href="/static/css/mobile.css?v=2" rel="stylesheet">
+<link href="/static/css/usage_stats.css?v=2" rel="stylesheet">
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-dark bg-dark border-bottom border-secondary sticky-top py-1">
+ <div class="container-fluid align-items-center gap-2">
+  <span class="navbar-brand mb-0 h1 py-0 flex-shrink-0" title="{{ cluster_name }}">
+   <img class="brand-logo" src="/static/img/app-icon.png" alt="{{ cluster_name }}" width="28" height="28">
+  </span>
+  <span class="mobile-only mobile-page-title" id="mobilePageTitle">集群状态</span>
+  <button class="mobile-only btn btn-outline-light mobile-tools-toggle" type="button" id="mobileToolsToggle" aria-controls="navbarTools" aria-expanded="false"><i class="bi bi-sliders me-1"></i>控制</button>
+  <ul class="nav nav-tabs nav-tabs-main flex-nowrap" id="mainTabs">
+   <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tabCluster" data-tab="cluster">集群状态</a></li>
+   <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabJobs" data-tab="jobs">任务列表</a></li>
+   <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabHistory" data-tab="history">历史任务</a></li>
+   <li class="nav-item"><a class="nav-link" id="usageTabLink" data-bs-toggle="tab" href="#tabUsage" data-tab="usage">用量统计</a></li>
+   <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabFiles" data-tab="files">文件管理</a></li>
+   <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabLoginNode" data-tab="loginnode">任务监控</a></li>
+  </ul>
+  <div class="navbar-tools d-flex align-items-center gap-2 ms-auto" id="navbarTools">
+   {% if local_lifecycle_controls %}
+   <div class="btn-group btn-group-sm">
+    <button class="btn btn-outline-warning" onclick="togglePause()" id="btnPause" title="暂停/继续"><i class="bi bi-pause-fill"></i></button>
+    <button class="btn btn-outline-danger" onclick="stopServer()" title="停止服务器"><i class="bi bi-stop-fill"></i></button>
+   </div>
+   {% endif %}
+   <div class="input-group input-group-sm" style="width:auto">
+    <span class="input-group-text py-0" style="font-size:11px"><i class="bi bi-clock-history me-1"></i>图表</span>
+    <input type="number" class="form-control py-0" id="inputHistoryMin" style="width:55px;font-size:12px" min="1" max="1440"
+           value="{{ user_settings.historyDurationMin }}" title="图表显示时长(分钟)" onchange="onHistoryDurationChange(this.value)">
+    <span class="input-group-text py-0" style="font-size:11px">分</span>
+   </div>
+   <div class="input-group input-group-sm" style="width:auto">
+    <span class="input-group-text py-0" style="font-size:11px"><i class="bi bi-arrow-repeat me-1"></i>刷新</span>
+    <input type="number" class="form-control py-0" id="inputRefreshSec" style="width:50px;font-size:12px" min="1" max="300"
+           value="{{ user_settings.refreshIntervalSec }}" title="刷新间隔(秒)" onchange="onRefreshIntervalChange(this.value)">
+    <span class="input-group-text py-0" style="font-size:11px">秒</span>
+   </div>
+   <span class="badge bg-dark text-muted" id="sCollect" style="font-size:10px" title="Agent 最近一次真实采集耗时">-</span>
+   <button class="btn btn-sm btn-outline-info" onclick="manualRefresh()" title="刷新"><i class="bi bi-arrow-clockwise"></i></button>
+   <button class="btn btn-sm btn-outline-light" id="btnPowerMode" onclick="togglePowerMode()" title="切换低功耗模式（减少GPU占用）"><i class="bi bi-lightning-charge"></i></button>
+   <button class="btn btn-sm btn-outline-light" onclick="openSettings()" title="设置"><i class="bi bi-gear"></i></button>
+   <button id="wsStatus" class="btn btn-sm cluster-status-button badge bg-secondary" type="button"
+           onclick="openClusterBackendManager()" title="集群后端管理" aria-label="打开集群后端管理"
+           aria-haspopup="dialog"><i class="bi bi-wifi-off"></i> 离线</button>
+  </div>
+ </div>
+</nav>
+
+<!-- Main Container -->
+<div class="container-fluid mt-1 main-container">
+
+ <div class="tab-content mt-1">
+
+  <!-- Tab: Cluster -->
+  <div class="tab-pane fade show active" id="tabCluster">
+   <div class="mb-1 d-flex gap-1 expand-btn-group tab-toolbar">
+    <button class="btn btn-sm" onclick="expandAll()" title="展开全部"><i class="bi bi-arrows-expand me-1"></i>展开全部</button>
+    <button class="btn btn-sm" onclick="collapseAll()" title="收起全部"><i class="bi bi-arrows-collapse me-1"></i>收起全部</button>
+   </div>
+   <div id="clusterView" class="tab-scroll-area">
+    <div class="row g-1 mb-2" id="summaryRow">
+     <div class="col-6"><div class="card p-1"><small class="text-muted">CPU</small><div class="progress" style="height:16px"><div class="progress-bar" id="sCpuBar" style="width:0%">0%</div></div></div></div>
+     <div class="col-6"><div class="card p-1"><small class="text-muted">内存</small><div class="progress" style="height:16px"><div class="progress-bar bg-info" id="sMemBar" style="width:0%">0%</div></div></div></div>
+    </div>
+   </div>
+  </div>
+
+  <!-- Tab: Jobs -->
+  <div class="tab-pane fade" id="tabJobs">
+   <div class="mb-2 d-flex gap-2 align-items-center tab-toolbar">
+    <input type="text" class="form-control form-control-sm" placeholder="搜索..." id="jobSearch" oninput="onJobSearch()" style="max-width:250px">
+    <div class="btn-group btn-group-sm filter-btns">
+     <button class="btn btn-outline-light active" onclick="setJobFilter('all',this)">全部 <span class="badge bg-secondary" id="cntAll"></span></button>
+     <button class="btn btn-outline-success" onclick="setJobFilter('RUNNING',this)">运行 <span class="badge bg-success" id="cntRunning"></span></button>
+     <button class="btn btn-outline-warning" onclick="setJobFilter('PENDING',this)">排队 <span class="badge bg-warning text-dark" id="cntPending"></span></button>
+     <button class="btn btn-outline-secondary" onclick="setJobFilter('COMPLETED',this)">已结束 <span class="badge bg-secondary" id="cntFinished"></span></button>
+    </div>
+   </div>
+   <div id="jobQueryStatus" class="small text-warning d-none mb-1"></div>
+   <div class="table-responsive tab-scroll-area">
+    <table class="table table-sm table-hover">
+     <thead><tr>
+      <th class="sortable" onclick="sortJobs('job_id')">ID <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortJobs('name')">名称 <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortJobs('user')">用户 <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortJobs('state')">状态 <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortJobs('partition')">分区 <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortJobs('nodes')">节点 <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortJobs('num_cpus')">CPU <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortJobs('cpu_percent')">CPU% <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortJobs('mem_used_gb')">内存 <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortJobs('time_used')">时间 <i class="bi bi-chevron-expand"></i></th>
+      <th>操作</th>
+     </tr></thead>
+     <tbody id="jobsBody"></tbody>
+    </table>
+   </div>
+  </div>
+
+  <!-- Tab: History -->
+  <div class="tab-pane fade" id="tabHistory">
+   <div class="mb-2 d-flex gap-2 align-items-center tab-toolbar">
+    <input type="text" class="form-control form-control-sm" placeholder="搜索历史任务..." id="historySearch" oninput="onHistorySearch()" style="max-width:250px">
+    <button class="btn btn-sm btn-outline-info" onclick="loadHistoryJobs()"><i class="bi bi-arrow-clockwise me-1"></i>刷新</button>
+    <div class="dropdown">
+     <button class="btn btn-sm btn-outline-light dropdown-toggle" type="button" data-bs-toggle="dropdown" title="选择历史任务显示条数">
+      <i class="bi bi-list-ol me-1"></i><span id="historyLimitLabel">前 100</span>
+     </button>
+     <ul class="dropdown-menu">
+      <li><button class="dropdown-item" type="button" onclick="setHistoryJobsLimit(100)">前 100</button></li>
+      <li><button class="dropdown-item" type="button" onclick="setHistoryJobsLimit(500)">前 500</button></li>
+      <li><button class="dropdown-item" type="button" onclick="setHistoryJobsLimit(1000)">前 1000</button></li>
+      <li><button class="dropdown-item" type="button" onclick="setHistoryJobsLimit('all')">全部</button></li>
+      <li><hr class="dropdown-divider"></li>
+      <li class="px-3 py-2" onclick="event.stopPropagation()">
+       <div class="input-group input-group-sm" style="width:190px">
+        <input type="number" class="form-control" id="historyCustomLimit" min="1" step="1" placeholder="自定义条数" onkeydown="if(event.key==='Enter') applyHistoryCustomLimit()">
+        <button class="btn btn-outline-info" type="button" onclick="applyHistoryCustomLimit()">应用</button>
+       </div>
+      </li>
+     </ul>
+    </div>
+    <span class="small text-muted" id="historyCount"></span>
+   </div>
+   <div class="table-responsive tab-scroll-area">
+    <table class="table table-sm table-hover">
+     <thead><tr>
+      <th class="sortable" onclick="sortHistoryJobs('job_id')">ID <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortHistoryJobs('name')">名称 <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortHistoryJobs('user')">用户 <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortHistoryJobs('state')">状态 <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortHistoryJobs('partition')">分区 <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortHistoryJobs('nodes')">节点 <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortHistoryJobs('num_cpus')">CPU <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortHistoryJobs('time_used')">运行时间 <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortHistoryJobs('end_time')">结束时间 <i class="bi bi-chevron-expand"></i></th>
+      <th>操作</th>
+     </tr></thead>
+     <tbody id="historyBody"></tbody>
+    </table>
+   </div>
+  </div>
+
+  <!-- Tab: Usage -->
+  <div class="tab-pane fade" id="tabUsage" role="tabpanel" aria-labelledby="usageTabLink">
+   <div class="usage-toolbar tab-toolbar">
+    <h1 class="usage-title">用量统计</h1>
+    <div class="usage-presets" role="group" aria-label="日期范围预设">
+     <button class="btn btn-sm btn-outline-light" type="button" data-usage-preset="7" aria-pressed="true">近 7 天</button>
+     <button class="btn btn-sm btn-outline-light" type="button" data-usage-preset="30" aria-pressed="false">近 30 天</button>
+     <button class="btn btn-sm btn-outline-light" type="button" data-usage-preset="90" aria-pressed="false">近 90 天</button>
+     <button class="btn btn-sm btn-outline-light" type="button" data-usage-preset="all" aria-pressed="false">全部</button>
+    </div>
+    <div class="dropdown usage-date-filter">
+     <button class="btn btn-sm btn-outline-light" id="usageDatesButton" type="button"
+             data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-controls="usageDateForm">
+      <i class="bi bi-calendar3" aria-hidden="true"></i><span class="visually-hidden">自定义日期范围 </span><span id="usageDateLabel">选择日期</span>
+     </button>
+     <form class="dropdown-menu usage-date-menu" id="usageDateForm" aria-labelledby="usageDatesButton">
+      <label for="usageStart">开始日期</label>
+      <input class="form-control form-control-sm" id="usageStart" type="date" required>
+      <label for="usageEnd">结束日期</label>
+      <input class="form-control form-control-sm" id="usageEnd" type="date" required>
+      <button class="btn btn-sm btn-outline-info" type="submit">应用</button>
+     </form>
+    </div>
+    <label class="visually-hidden" for="usageGranularity">汇总粒度</label>
+    <select class="form-select form-select-sm usage-granularity" id="usageGranularity">
+     <option value="day">按日</option>
+     <option value="week">按周</option>
+     <option value="month">按月</option>
+    </select>
+   </div>
+   <div class="usage-workspace tab-scroll-area">
+    <div class="usage-notice" id="usageNotice" data-state="loading">
+     <span id="usageStatus" role="status">正在读取历史任务用量…</span>
+     <button class="btn btn-sm btn-outline-light" type="button" id="usageRetry" hidden>重试</button>
+    </div>
+    <div class="usage-grid" id="usageContent" hidden>
+     <section class="usage-panel" aria-labelledby="usageSelectedUser">
+      <div class="usage-panel-header usage-chart-header">
+       <h2 id="usageSelectedUser"></h2>
+       <span>区间核时 <strong id="usageSelectedTotal"></strong></span>
+      </div>
+      <div class="usage-chart-message" id="usageChartStatus" role="status" hidden></div>
+      <div id="usagePlots" hidden>
+       <div class="usage-plot">
+        <h3>分段核时</h3>
+        <div class="usage-chart" id="usageSegmentChart" aria-hidden="true"></div>
+       </div>
+       <div class="usage-plot">
+        <h3>区间累计核时</h3>
+        <div class="usage-chart" id="usageCumulativeChart" aria-hidden="true"></div>
+       </div>
+      </div>
+     </section>
+     <section class="usage-panel" aria-labelledby="usageUsersTitle">
+      <div class="usage-panel-header usage-users-header">
+       <h2 id="usageUsersTitle">用户用量</h2>
+       <span>合计 <strong id="usageAllTotal"></strong> 核时</span>
+      </div>
+      <div class="usage-users-scroll">
+       <table class="usage-users-table" aria-labelledby="usageUsersTitle">
+        <thead><tr>
+         <th scope="col"><button class="usage-sort-button" type="button" data-usage-sort="user">用户 <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+         <th scope="col" aria-sort="other"><button class="usage-sort-button" type="button" data-usage-sort="core_hours">区间核时 <i class="bi bi-arrow-down-up" aria-hidden="true"></i></button></th>
+        </tr></thead>
+        <tbody id="usageUsers"></tbody>
+       </table>
+      </div>
+     </section>
+    </div>
+    <footer class="usage-footer">
+     <p class="usage-source">核时按本地已归档任务估算 · 任务核数 × 运行时间<span id="usageExcluded" hidden></span></p>
+     <details class="usage-data" id="usageData" hidden>
+      <summary>查看分段数据</summary>
+      <div class="usage-data-scroll">
+       <table class="usage-data-table" aria-labelledby="usageSelectedUser">
+        <thead><tr><th scope="col">日期</th><th scope="col">分段核时</th><th scope="col">区间累计核时</th></tr></thead>
+        <tbody id="usageDataBody"></tbody>
+       </table>
+      </div>
+     </details>
+    </footer>
+   </div>
+  </div>
+
+  <!-- Tab: Files -->
+  <div class="tab-pane fade" id="tabFiles">
+   <div class="tab-toolbar">
+    <div class="mb-1">
+      <input type="text" class="form-control form-control-sm" id="pathInput" aria-label="文件路径" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="d-flex gap-1 mb-1 align-items-center flex-wrap file-toolbar-row">
+      <button class="btn btn-sm btn-outline-light" data-file-toolbar-item="parent" onclick="browseParent()" title="上一级"><i class="bi bi-arrow-up"></i></button>
+      <button class="btn btn-sm btn-outline-light" data-file-toolbar-item="back" id="btnFileBack" onclick="navigateFileHistory(-1)" title="后退（鼠标侧键；Windows/Linux: Alt+左；macOS: Command+[）" aria-keyshortcuts="Alt+ArrowLeft Meta+BracketLeft" disabled><i class="bi bi-arrow-left"></i></button>
+      <button class="btn btn-sm btn-outline-light" data-file-toolbar-item="forward" id="btnFileForward" onclick="navigateFileHistory(1)" title="前进（鼠标侧键；Windows/Linux: Alt+右；macOS: Command+]）" aria-keyshortcuts="Alt+ArrowRight Meta+BracketRight" disabled><i class="bi bi-arrow-right"></i></button>
+      <button class="btn btn-sm btn-outline-light" data-file-toolbar-item="home" onclick="browseHome()" title="回到主目录"><i class="bi bi-house-fill"></i></button>
+      <button class="btn btn-sm btn-outline-info" data-file-toolbar-item="refresh" onclick="refreshFiles()" title="刷新"><i class="bi bi-arrow-clockwise"></i></button>
+      <button class="mobile-only btn btn-sm btn-outline-light mobile-disclosure file-tools-toggle" type="button" data-mobile-toggle="fileMobileTools" aria-expanded="false" aria-controls="fileMobileTools" aria-label="文件工具与筛选"><i class="bi bi-tools me-1"></i>工具</button>
+      <div id="fileMobileTools">
+      <div class="mobile-only mobile-file-sort">
+       <label class="visually-hidden" for="mobileFileSort">文件排序</label>
+       <select class="form-select form-select-sm" id="mobileFileSort" onchange="sortFiles(event,this.value)">
+        <option value="name">名称</option><option value="size">大小</option><option value="mtime">修改时间</option><option value="owner">所有者</option><option value="perm">权限</option><option value="ext">类型</option>
+       </select>
+       <button class="btn btn-sm btn-outline-secondary" id="mobileFileDirection" type="button" onclick="sortFiles(event,S.fileSortCol)" aria-label="切换文件排序方向">升序 ↑</button>
+       <button class="btn btn-sm btn-outline-light" id="mobileFileSelectAll" type="button">全选</button>
+      </div>
+      <button class="btn btn-sm btn-outline-success" data-file-toolbar-item="upload" id="btnUploadFile" onclick="showUploadDialog()" title="上传"><i class="bi bi-upload"></i></button>
+      <button class="btn btn-sm btn-outline-primary" data-file-toolbar-item="newFolder" id="btnCreateFolder" onclick="createFolder()" title="新建文件夹"><i class="bi bi-folder-plus"></i></button>
+      <button class="btn btn-sm btn-outline-secondary" data-file-toolbar-item="folderSizes" id="btnFolderSizes" onclick="toggleFolderSizes()" title="显示文件夹大小"><i class="bi bi-pie-chart"></i></button>
+      <button class="btn btn-sm btn-outline-warning d-none" data-file-toolbar-item="folderSizes" id="btnRetryFolderSizes" onclick="retryFailedDirectorySizes()" title="重试失败文件夹"><i class="bi bi-arrow-repeat me-1"></i>重试失败文件夹</button>
+      <span class="small text-muted d-none text-nowrap" id="folderSizeProgress"></span>
+      <button class="btn btn-sm file-command-btn file-command-favorite" data-file-toolbar-item="bookmarks" id="btnFileBookmarks" type="button" onclick="toggleBookmarkView()" title="收藏夹" aria-label="收藏夹"><i class="bi bi-star"></i></button>
+      <div class="file-toolbar-actions" id="fileCommandToolbar" aria-label="文件操作">
+       <button class="btn btn-sm file-command-btn file-command-copy" data-file-toolbar-item="copy" data-file-command="copy" type="button" title="复制所选项目" aria-label="复制所选项目"><i class="bi bi-copy"></i></button>
+       <button class="btn btn-sm file-command-btn file-command-move" data-file-toolbar-item="move" data-file-command="move" type="button" title="移动所选项目" aria-label="移动所选项目"><i class="bi bi-scissors"></i></button>
+       <button class="btn btn-sm file-command-btn file-command-favorite" data-file-toolbar-item="favorite" data-file-command="favorite" type="button" title="收藏所选项目" aria-label="收藏所选项目"><i class="bi bi-star"></i></button>
+       <button class="btn btn-sm file-command-btn file-command-download" data-file-toolbar-item="download" data-file-command="download" type="button" title="下载所选项目" aria-label="下载所选项目"><i class="bi bi-download"></i></button>
+       <button class="btn btn-sm file-command-btn file-command-run" data-file-toolbar-item="run" data-file-command="run" type="button" title="运行所选脚本" aria-label="运行所选脚本"><i class="bi bi-play-fill"></i></button>
+       <button class="btn btn-sm file-command-btn file-command-delete" data-file-toolbar-item="delete" data-file-command="delete" type="button" title="删除所选项目" aria-label="删除所选项目"><i class="bi bi-trash"></i></button>
+      </div>
+      <button class="btn btn-sm btn-outline-info" type="button" onclick="showFileOperationCenter('history')" title="最近 10 次文件操作与撤回"><i class="bi bi-clock-history"></i></button>
+      <button class="btn btn-sm btn-outline-warning" type="button" onclick="showFileOperationCenter('trash')" title="多端 APP 回收站"><i class="bi bi-trash3"></i></button>
+      <button class="btn btn-sm btn-primary d-none" id="btnFilePaste" type="button" onclick="pasteFileClipboard(S.filePath)" title="粘贴到当前目录"><i class="bi bi-clipboard-check me-1"></i>粘贴</button>
+      <button class="btn btn-sm btn-outline-light" data-file-toolbar-item="sidebar" id="btnFileSidebar" onclick="toggleFileSidebar()" title="显示目录树侧栏（Ctrl+B）" aria-keyshortcuts="Control+B Meta+B"><i class="bi bi-layout-sidebar-inset"></i></button>
+      <button class="btn btn-sm btn-outline-light active" data-file-toolbar-item="showHidden" id="btnShowHiddenFiles" onclick="toggleHiddenFiles()" title="显示隐藏文件"><i class="bi bi-eye"></i></button>
+      <div class="input-group input-group-sm" data-file-toolbar-item="filter" style="max-width:260px">
+        <span class="input-group-text"><i class="bi bi-funnel"></i></span>
+        <input type="text" class="form-control" id="filesFilterInput" placeholder="筛选当前目录文件名">
+        <button class="btn btn-outline-secondary" id="btnClearFilesFilter" type="button" onclick="clearFilesFilter()" title="清空筛选"><i class="bi bi-x-circle"></i></button>
+      </div>
+      <div class="flex-grow-1"></div>
+      <span class="small text-muted text-nowrap" id="diskInfoText" title="当前分区磁盘空间"></span>
+      </div>
+    </div>
+   </div>
+   <div class="d-flex tab-scroll-area" id="fileRow">
+    <div class="d-none" id="fileTreeCol">
+     <div class="file-tree-header">
+      <span class="file-tree-title"><i class="bi bi-diagram-3 me-1"></i>目录树</span>
+      <span class="file-tree-tools">
+       <span class="dropdown">
+        <button class="file-tree-tool-btn file-tree-root-btn dropdown-toggle" id="fileTreeRootBtn" type="button" data-bs-toggle="dropdown" title="目录树起点">
+         <i class="bi bi-signpost-split me-1"></i><span id="fileTreeRootLabel">root</span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end file-target-menu" id="fileTargetMenu">
+         <li><button class="dropdown-item" type="button" onclick="setFileTreeRootMode('root')"><i class="bi bi-hdd-network me-2"></i>root</button></li>
+         <li><button class="dropdown-item" type="button" onclick="setFileTreeRootMode('home')"><i class="bi bi-house-fill me-2"></i>家目录</button></li>
+         <li><hr class="dropdown-divider"></li>
+         <li class="dropdown-header d-flex align-items-center justify-content-between">
+          <span>浏览目标</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary py-0" id="refreshFileTargets" title="重新识别本地盘并刷新浏览目标">
+           <i class="bi bi-arrow-clockwise me-1"></i><span aria-live="polite">刷新</span>
+          </button>
+         </li>
+         <li id="fileTargetItems">
+          {% for info in file_targets if info.target != "backend" %}
+          <button class="dropdown-item file-target-item{% if info.target == 'mgmt' %} active{% endif %}" type="button" onclick='switchFileTarget({{ info.target | tojson }})'>
+           <i class="bi {% if info.kind == 'node' %}bi-pc-display-horizontal{% elif info.kind == 'windows' %}bi-device-ssd{% else %}bi-hdd-network{% endif %} me-2"></i><span>{{ info.label }}</span>
+          </button>
+          {% endfor %}
+         </li>
+        </ul>
+       </span>
+       <button class="file-tree-tool-btn" onclick="collapseDeepestFileTreeLevel()" title="折叠当前最深一级"><i class="bi bi-chevron-double-up"></i></button>
+       <button class="file-tree-tool-btn" onclick="collapseFileTreeToCurrentLevel()" title="折叠到当前目录层级"><i class="bi bi-bullseye"></i></button>
+      </span>
+     </div>
+     <div id="fileTreeBody" class="file-tree-body"></div>
+    </div>
+    <div class="file-tree-splitter d-none" id="fileTreeSplitter"></div>
+    <div id="fileBrowserCol" style="min-width:200px;overflow-y:auto">
+     <div class="table-responsive file-table-responsive">
+      <table class="table table-sm table-hover file-table" id="fileTable">
+       <thead id="fileTableHead"></thead>
+       <tbody id="filesBody"></tbody>
+      </table>
+     </div>
+    </div>
+    <!-- 拖拽分割条 -->
+    <div class="file-splitter d-none" id="fileSplitter"></div>
+    <!-- 编辑器/预览栏 -->
+    <div class="d-none" id="fileEditorCol" style="min-width:200px;display:flex;flex-direction:column;overflow:hidden">
+     <div class="editor-preview-toolbar d-flex gap-1 mb-1 align-items-center" style="flex-shrink:0">
+      <input type="text" class="editor-file-path" id="editorPath" value="选择文件" readonly aria-label="当前预览文件路径" title="单击以选择完整路径" spellcheck="false">
+      <div class="editor-preview-actions d-flex gap-1">
+       <button class="btn btn-sm btn-outline-secondary d-none" id="btnCopy" onclick="editorCopy()" title="复制选中内容"><i class="bi bi-clipboard"></i></button>
+       <button class="btn btn-sm btn-outline-secondary d-none" id="btnPaste" onclick="editorPaste()" title="粘贴"><i class="bi bi-clipboard-check"></i></button>
+       <button class="btn btn-sm btn-outline-secondary d-none" id="btnUndo" onclick="editorUndo()"><i class="bi bi-arrow-counterclockwise"></i></button>
+       <button class="btn btn-sm btn-outline-secondary d-none" id="btnRedo" onclick="editorRedo()"><i class="bi bi-arrow-clockwise"></i></button>
+       <button class="btn btn-sm btn-outline-success d-none" id="btnSave" onclick="editorSave()" title="保存"><i class="bi bi-floppy"></i></button>
+       <button class="btn btn-sm btn-outline-warning d-none" id="btnRunScript" onclick="runEditingScript()" title="运行脚本"><i class="bi bi-play-fill"></i></button>
+       <button class="btn btn-sm btn-outline-info d-none" id="btnMarkdownPreview" onclick="toggleMarkdownPreview()" title="预览 Markdown（Alt+M）" aria-label="预览 Markdown" aria-keyshortcuts="Alt+M"><i class="bi bi-markdown"></i></button>
+       <button class="btn btn-sm btn-outline-info d-none" id="btnRefreshEditor" onclick="refreshEditingFile()" title="刷新文件并保留阅读位置" aria-label="刷新文件"><i class="bi bi-arrow-clockwise"></i></button>
+       <button class="btn btn-sm btn-outline-light d-none" id="btnMarkdownOutline" onclick="toggleMarkdownOutline()" title="显示 Markdown 大纲" aria-label="显示 Markdown 大纲" aria-pressed="false"><i class="bi bi-list-nested"></i></button>
+       <button class="btn btn-sm btn-outline-danger d-none" id="btnMarkdownPdf" onclick="exportMarkdownPdf()" title="导出同名 PDF" aria-label="导出同名 PDF"><i class="bi bi-file-earmark-pdf"></i></button>
+       <button class="btn btn-sm btn-outline-info d-none" id="btnDownload" onclick="downloadFile()"><i class="bi bi-download"></i></button>
+       <button class="btn btn-sm btn-outline-light" id="btnExpandVertical" onclick="toggleEditorExpansion('vertical')" title="上下伸展预览（Alt+A）" aria-label="上下伸展预览" aria-keyshortcuts="Alt+A" aria-pressed="false"><i class="bi bi-arrows-vertical"></i></button>
+       <button class="btn btn-sm btn-outline-light" id="btnExpandHorizontal" onclick="toggleEditorExpansion('horizontal')" title="左右伸展预览（Alt+S）" aria-label="左右伸展预览" aria-keyshortcuts="Alt+S" aria-pressed="false"><i class="bi bi-arrows"></i></button>
+       <button class="btn btn-sm btn-outline-secondary" id="btnCloseEditor" onclick="closeEditor()" title="关闭预览（Esc）" aria-label="关闭预览" aria-keyshortcuts="Escape"><i class="bi bi-x-lg"></i></button>
+      </div>
+     </div>
+     <div class="flex-grow-1" id="editorCodeHost" aria-label="代码编辑器" hidden></div>
+     <textarea class="form-control font-monospace flex-grow-1" id="editorTextarea" style="resize:none;display:none;font-size:12px;tab-size:4" spellcheck="false"></textarea>
+     <div id="editorPlaceholder" class="flex-grow-1"></div>
+    </div>
+   </div>
+   <div class="file-column-menu d-none" id="fileColumnMenu"></div>
+   <div class="file-context-menu d-none" id="fileContextMenu" role="menu" aria-label="文件操作菜单"></div>
+   <!-- Upload Modal -->
+   <div class="modal fade" id="uploadModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+     <div class="modal-header py-2"><h6 class="modal-title">上传文件</h6><button class="btn-close" data-bs-dismiss="modal"></button></div>
+     <div class="modal-body">
+      <div id="dropZone" class="border rounded p-4 text-center mb-2" style="border-style:dashed!important;cursor:pointer">
+       <i class="bi bi-cloud-upload" style="font-size:2rem"></i>
+       <p>拖拽或点击选择文件</p>
+       <input type="file" id="uploadFileInput" class="d-none" multiple onchange="handleFileSelect(this.files)">
+      </div>
+      <div id="uploadList"></div>
+     </div>
+     <div class="modal-footer py-1">
+      <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">关闭</button>
+      <button class="btn btn-sm btn-primary" onclick="doUpload()">上传</button>
+     </div>
+    </div></div>
+   </div>
+  </div>
+
+  <!-- Tab: Login Node -->
+  <div class="tab-pane fade" id="tabLoginNode">
+   <div class="tab-toolbar">
+    <div class="d-flex gap-2 align-items-center mb-1 flex-wrap monitor-controls">
+     <div class="monitor-primary">
+     <button class="btn btn-sm btn-outline-info" onclick="manualRefreshLoginNode()" title="手动刷新"><i class="bi bi-arrow-clockwise me-1"></i>刷新</button>
+     <div class="dropdown">
+      <button class="btn btn-sm btn-outline-light dropdown-toggle" id="loginTargetBtn" type="button" data-bs-toggle="dropdown" title="选择进程监控目标">
+       <i class="bi bi-hdd-network me-1"></i><span id="loginTargetLabel">mgmt 登录节点</span>
+      </button>
+      <ul class="dropdown-menu" id="loginTargetMenu" style="max-height:60vh;overflow:auto">
+       <li><button class="dropdown-item" type="button" onclick="setLoginMonitorTarget('mgmt')">mgmt 登录节点</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginMonitorTarget('backend')">当前后端节点</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginMonitorTarget('compute')">所有计算节点</button></li>
+      </ul>
+     </div>
+     <div class="dropdown">
+      <button class="btn btn-sm btn-outline-light dropdown-toggle" id="loginSamplingBtn" type="button" data-bs-toggle="dropdown" title="选择登录节点采样方式">
+       <i class="bi bi-stopwatch me-1"></i><span id="loginSamplingLabel">手动</span>
+      </button>
+      <ul class="dropdown-menu">
+       <li><button class="dropdown-item" type="button" onclick="setLoginSamplingMode(0)">手动</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginSamplingMode(10)">自动 10秒</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginSamplingMode(30)">自动 30秒</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginSamplingMode(60)">自动 1分</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginSamplingMode(300)">自动 5分</button></li>
+      </ul>
+     </div>
+     </div>
+     <div class="input-group input-group-sm monitor-search" style="max-width:280px;min-width:220px">
+      <span class="input-group-text"><i class="bi bi-search"></i></span>
+      <input type="text" class="form-control" id="loginProcessSearch" placeholder="搜索 PID / 用户 / 命令">
+      <button class="btn btn-outline-secondary" id="btnClearLoginProcessSearch" type="button" onclick="clearLoginProcessSearch()" title="清空搜索"><i class="bi bi-x-circle"></i></button>
+     </div>
+     <button class="mobile-only btn btn-sm btn-outline-light mobile-disclosure" type="button" data-mobile-toggle="monitorFilters" aria-expanded="false" aria-controls="monitorFilters" aria-label="展开筛选与显示"><i class="bi bi-funnel me-1"></i>筛选 <i class="bi bi-chevron-down ms-auto"></i></button>
+     <div class="monitor-filters" id="monitorFilters">
+     <div class="dropdown">
+      <button class="btn btn-sm btn-outline-light dropdown-toggle" type="button" data-bs-toggle="dropdown" title="选择登录节点进程排序依据">
+       <i class="bi bi-funnel me-1"></i><span id="loginSortLabel">CPU%</span>
+      </button>
+      <ul class="dropdown-menu">
+       <li><button class="dropdown-item" type="button" onclick="setLoginProcSort('cpu_pct')">CPU%</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginProcSort('rss_kb')">RAM (RSS)</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginProcSort('mem_pct')">MEM%</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginProcSort('elapsed')">运行时间</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginProcSort('pid')">PID</button></li>
+      </ul>
+     </div>
+     <div class="dropdown">
+      <button class="btn btn-sm btn-outline-light dropdown-toggle" type="button" data-bs-toggle="dropdown" title="按当前排序字段采样 Top-K 进程">
+       <i class="bi bi-list-ol me-1"></i><span id="loginLimitLabel">Top 50</span>
+      </button>
+      <ul class="dropdown-menu">
+       <li><button class="dropdown-item" type="button" onclick="setLoginProcLimit(50)">Top 50</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginProcLimit(100)">Top 100</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginProcLimit(200)">Top 200</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginProcLimit(500)">Top 500</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginProcLimit('all')">全部</button></li>
+      </ul>
+     </div>
+     <div class="dropdown">
+      <button class="btn btn-sm btn-outline-light dropdown-toggle" id="loginCmdModeBtn" type="button" data-bs-toggle="dropdown" title="选择登录节点命令显示模式">
+       <i class="bi bi-terminal me-1"></i><span id="loginCmdModeLabel">快速命令</span>
+      </button>
+      <ul class="dropdown-menu">
+       <li><button class="dropdown-item" type="button" onclick="setLoginCommandMode(false)">快速命令</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginCommandMode(true)">详细命令</button></li>
+      </ul>
+     </div>
+     <div class="dropdown">
+      <button class="btn btn-sm btn-outline-light dropdown-toggle" id="loginRootFilterBtn" type="button" data-bs-toggle="dropdown" title="是否在登录节点进程表中隐藏 root 用户">
+       <i class="bi bi-person-x me-1"></i><span id="loginRootFilterLabel">隐藏 root</span>
+      </button>
+      <ul class="dropdown-menu">
+       <li><button class="dropdown-item" type="button" onclick="setLoginExcludeRoot(true)">隐藏 root</button></li>
+       <li><button class="dropdown-item" type="button" onclick="setLoginExcludeRoot(false)">显示 root</button></li>
+      </ul>
+     </div>
+     </div>
+     <div class="monitor-meta">
+     <span class="small text-muted" id="loginNodeHostname"></span>
+     <span class="small text-muted" id="loginNodeUptime"></span>
+     <span class="small text-muted" id="loginNodeSampleTime"></span>
+     <div class="flex-grow-1"></div>
+     <span class="small text-muted" id="loginNodeOnline"></span>
+     </div>
+    </div>
+    <div class="row g-2 mb-2 align-items-stretch task-monitor-result" id="loginNodeStats">
+     <div class="col-md-3"><div class="card p-2 h-100"><small class="text-muted d-block">负载 (1/5/15min)</small><span id="loginNodeLoad" class="fw-bold">-</span></div></div>
+     <div class="col-md-3"><div class="card p-2 h-100"><small class="text-muted d-block">CPU 核数</small><span id="loginNodeCpus" class="fw-bold">-</span></div></div>
+     <div class="col-md-3"><div class="card p-2 h-100"><small class="text-muted d-block">内存</small><div class="progress mt-1" style="height:16px"><div class="progress-bar bg-info" id="loginNodeMemBar" style="width:0%">0%</div></div><small id="loginNodeMemText" class="text-muted">-</small></div></div>
+     <div class="col-md-3"><div class="card p-2 h-100"><small class="text-muted d-block">可用内存</small><span id="loginNodeMemAvail" class="fw-bold">-</span></div></div>
+    </div>
+   </div>
+   <div class="login-poll-progress d-none" id="loginPollingProgressWrap" aria-live="polite" aria-hidden="true">
+    <div class="d-flex align-items-center justify-content-between gap-2 small mb-2">
+     <span id="loginPollingProgressLabel"></span>
+     <span class="text-muted text-nowrap" id="loginPollingProgressHint"></span>
+    </div>
+    <div class="progress" role="progressbar" aria-label="手动刷新进度" aria-valuemin="0" aria-valuemax="100">
+     <div class="progress-bar bg-info" id="loginPollingProgressBar"></div>
+    </div>
+   </div>
+   <div class="table-responsive tab-scroll-area task-monitor-result" id="loginNodeProcessPanel">
+    <table class="table table-sm table-hover">
+     <thead><tr>
+      <th class="sortable d-none" id="loginNodeColumnHeader" onclick="sortLoginProcs('node')">节点 <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortLoginProcs('user')">用户 <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortLoginProcs('pid')">PID <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortLoginProcs('state')">状态 <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortLoginProcs('cpu_pct')">CPU% <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortLoginProcs('mem_pct')">MEM% <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortLoginProcs('rss_kb')">RSS <i class="bi bi-chevron-expand"></i></th>
+      <th class="sortable" onclick="sortLoginProcs('elapsed')">运行时间 <i class="bi bi-chevron-expand"></i></th>
+      <th>命令</th>
+      <th>操作</th>
+     </tr></thead>
+     <tbody id="loginNodeProcesses"><tr><td colspan="10" class="text-center text-muted py-3">点击刷新加载数据</td></tr></tbody>
+    </table>
+    <div class="small text-muted mt-1 px-1">进程状态: <span class="badge bg-success">R</span> 运行中 &nbsp;<span class="badge bg-secondary">S</span> 可中断睡眠 &nbsp;<span class="badge bg-warning text-dark">D</span> 不可中断(IO等待) &nbsp;<span class="badge bg-info">T</span> 已停止/调试 &nbsp;<span class="badge bg-danger">Z</span> 僵尸进程 &nbsp;<span class="badge bg-secondary">I</span> 空闲内核线程</div>
+   </div>
+  </div>
+
+ </div>
+</div>
+
+<!-- Job Detail Modal -->
+<div class="modal fade" id="jobModal" tabindex="-1">
+ <div class="modal-dialog modal-xl"><div class="modal-content">
+  <div class="modal-header py-2">
+   <h5 class="modal-title" id="jobModalTitle">任务详情</h5>
+   <button class="btn-close" data-bs-dismiss="modal"></button>
+  </div>
+  <div class="modal-body">
+   <div id="jobHistoryLoad" class="job-history-load mb-2" role="status" aria-live="polite">
+    <div class="d-flex justify-content-between gap-2 small mb-1">
+     <span id="jobHistoryLoadLabel">等待读取本地历史索引</span>
+     <span id="jobHistoryLoadCount" class="text-muted"></span>
+    </div>
+    <div class="progress" aria-label="任务历史加载进度">
+     <div id="jobHistoryLoadBar" class="progress-bar progress-bar-striped progress-bar-animated"
+          role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+    </div>
+   </div>
+   <div id="jobHistoryAvailability" class="alert alert-info py-2 px-3 small d-none mb-2"></div>
+   <div class="row mb-2">
+    <div class="col-md-6" id="jobDetailInfo"></div>
+    <div class="col-md-6" id="jobDetailInfo2"></div>
+   </div>
+   <div class="row mb-2">
+    <div class="col-md-6"><div id="jobCpuChart" style="height:220px"></div></div>
+    <div class="col-md-6">
+     <div class="job-memory-chart-shell">
+      <div class="job-memory-chart-header">
+       <span id="jobMemChartTitle">内存 RSS</span>
+       <span id="jobMemChartUnit" class="text-muted">GB</span>
+       <label class="form-check form-switch job-memory-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="jobMemCacheToggle"
+               onchange="toggleJobMemCache(this.checked)" aria-label="显示文件缓存">
+        <span class="form-check-label">缓存</span>
+       </label>
+      </div>
+      <div id="jobMemModeMessage" class="job-memory-mode-message" role="status" hidden></div>
+      <div id="jobMemChart" style="height:220px"></div>
+     </div>
+    </div>
+   </div>
+   <div class="row mb-2 d-none" id="jobGpuChartsRow">
+    <div class="col-md-6"><div id="jobGpuChart" style="height:220px"></div></div>
+    <div class="col-md-6"><div id="jobGpuMemChart" style="height:220px"></div></div>
+   </div>
+   <div class="mb-2 d-flex align-items-center gap-1">
+    <button class="btn btn-sm btn-outline-light" onclick="loadJobLog('stdout')">stdout</button>
+    <button class="btn btn-sm btn-outline-light" onclick="loadJobLog('stderr')">stderr</button>
+    <button class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('jobLogContent').scrollTop=0" title="滚动到顶部"><i class="bi bi-chevron-up"></i></button>
+    <button class="btn btn-sm btn-outline-secondary" onclick="var el=document.getElementById('jobLogContent');el.scrollTop=el.scrollHeight" title="滚动到底部"><i class="bi bi-chevron-down"></i></button>
+    <button id="btnFullHistory" class="btn btn-sm btn-outline-info" onclick="loadFullJobHistory()" title="切换全程历史（点击切换开关）"><i class="bi bi-clock-history me-1"></i>全程历史</button>
+    <button class="btn btn-sm btn-outline-warning" onclick="gotoJobWorkDir()" title="跳转到工作目录"><i class="bi bi-folder2-open me-1"></i>工作目录</button>
+    <button id="btnLogFollow" class="btn btn-sm btn-outline-secondary" onclick="toggleLogFollow()" title="跟随模式：自动滚动到底部（类似终端）&#10;锁定模式：保持当前阅读位置"><i class="bi bi-unlock-fill"></i></button>
+    <button id="btnNumaAnalysis" class="btn btn-sm btn-outline-info" onclick="analyzeJobNuma()" title="分析作业 NUMA 内存分布"><i class="bi bi-cpu me-1"></i>NUMA</button>
+    <button class="btn btn-sm btn-outline-danger ms-auto" onclick="cancelJob()" id="btnCancelJob">停止</button>
+    <button class="btn btn-sm btn-danger" onclick="forceCancelJob()" id="btnForceCancelJob" title="发送 SIGKILL，无法保存任务现场">强制停止</button>
+   </div>
+   <div class="input-group input-group-sm mb-2">
+    <span class="input-group-text" id="jobLogPathLabel">stdout 路径</span>
+    <input class="form-control" id="jobLogPath" aria-labelledby="jobLogPathLabel" placeholder="自动定位" onfocus="this.select()" onclick="this.select()" onkeydown="if(event.key==='Enter'){event.preventDefault();applyJobLogPath();}">
+    <button class="btn btn-outline-secondary" onclick="applyJobLogPath()" title="读取指定路径" aria-label="读取指定路径"><i class="bi bi-arrow-clockwise"></i></button>
+    <button class="btn btn-outline-secondary" onclick="gotoJobLogFile()" title="在文件浏览器中打开" aria-label="在文件浏览器中打开"><i class="bi bi-folder2-open"></i></button>
+   </div>
+   <div class="job-log-older-status d-none" id="jobLogOlderStatus" role="status" aria-live="polite"></div>
+   <pre class="bg-black p-2 rounded" id="jobLogContent" style="max-height:250px;overflow:auto;font-size:11px">点击上方按钮查看日志</pre>
+   <div class="text-muted small mt-1" id="jobBufferTip" style="font-size:10px"><i class="bi bi-info-circle me-1"></i>提示：若输出更新不及时，请在 sbatch 脚本中添加 <code>export PYTHONUNBUFFERED=1</code>（Python）或使用 <code>stdbuf -oL command</code>（通用）禁用输出缓冲</div>
+   <div id="numaAnalysisResult" class="mt-2" style="display:none"></div>
+  </div>
+ </div></div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal fade" id="settingsModal" tabindex="-1">
+ <div class="modal-dialog modal-dialog-scrollable settings-modal-dialog"><div class="modal-content">
+  <div class="modal-header py-2">
+   <h5 class="modal-title"><i class="bi bi-gear me-2"></i>设置</h5>
+   <button class="btn-close" data-bs-dismiss="modal"></button>
+  </div>
+  <div class="modal-body">
+   <fieldset class="mb-3 job-fold-settings">
+    <legend class="form-label"><i class="bi bi-collection me-1"></i>任务自动折叠</legend>
+    <label class="form-label" for="settJobAutoCollapseThreshold">同一用户的任务超过</label>
+    <div class="input-group mb-2">
+     <input type="number" class="form-control" id="settJobAutoCollapseThreshold" min="1" max="10000" step="1" value="5" aria-describedby="jobFoldThresholdHelp">
+     <span class="input-group-text">个时自动折叠</span>
+    </div>
+    <label class="form-label" for="settJobAutoCollapseExemptUsers">豁免用户</label>
+    <input type="text" class="form-control" id="settJobAutoCollapseExemptUsers" value="" placeholder="alice, bob" aria-describedby="jobFoldExemptHelp">
+    <div class="form-text" id="jobFoldExemptHelp">始终展开；多个用户名用逗号或空格分隔。留空则不豁免。</div>
+    <div class="form-text" id="jobFoldThresholdHelp">适用于节点任务和任务列表，默认 5；搜索和筛选仍包含所有任务。</div>
+   </fieldset>
+   <div class="mb-3">
+    <label class="form-label"><i class="bi bi-clock-history me-1"></i>图表显示时长</label>
+    <div class="input-group">
+     <input type="number" class="form-control" id="settHistoryMin" min="1" max="1440" value="60">
+     <span class="input-group-text">分钟</span>
+    </div>
+    <div class="form-text">设置图表显示最近多少分钟的数据 (1-1440)</div>
+   </div>
+   <div class="mb-3">
+    <label class="form-label"><i class="bi bi-arrow-repeat me-1"></i>数据刷新间隔</label>
+    <div class="input-group">
+     <input type="number" class="form-control" id="settRefreshSec" min="2" max="300" value="10">
+     <span class="input-group-text">秒</span>
+    </div>
+    <div class="form-text">服务器采集数据的频率 (2-300秒)</div>
+   </div>
+   <div class="mb-3">
+    <label class="form-label"><i class="bi bi-hourglass-split me-1"></i>内存缓冲区超时</label>
+    <div class="input-group">
+     <input type="number" class="form-control" id="settMemoryBufferTimeoutSec" min="10" max="86400" value="300">
+     <span class="input-group-text">秒</span>
+    </div>
+    <div class="form-text">新采集历史点先保存在内存中，达到该时间后批量顺序写入磁盘 (10-86400秒)</div>
+   </div>
+   <div class="mb-3">
+    <label class="form-label"><i class="bi bi-hdd-rack me-1"></i>后端运行位置</label>
+    <select class="form-select" id="settBackendRunLocation">
+     <option value="mgmt">mgmt 登录节点</option>
+     <option value="servicelow">servicelow 计算节点</option>
+    </select>
+    <div class="form-text">servicelow 模式通过 Slurm 作业运行后端，并在登录节点保留轻量 SSH 隧道</div>
+   </div>
+   <div class="mb-3">
+    <div class="form-check form-switch">
+     <input class="form-check-input" type="checkbox" id="settShowJobCurves">
+     <label class="form-check-label" for="settShowJobCurves">默认显示节点任务曲线 🌈</label>
+    </div>
+   </div>
+   <div class="mb-3">
+    <div class="form-check form-switch">
+     <input class="form-check-input" type="checkbox" id="settShowFolderSizes">
+     <label class="form-check-label" for="settShowFolderSizes">默认显示文件夹大小</label>
+    </div>
+   </div>
+   <div class="mb-3">
+    <label class="form-label" for="settDirectorySizeTimeoutSec"><i class="bi bi-stopwatch me-1"></i>文件夹大小计算超时</label>
+    <div class="input-group">
+     <input type="number" class="form-control" id="settDirectorySizeTimeoutSec" min="1" max="600" value="30">
+     <span class="input-group-text">秒/文件夹</span>
+    </div>
+    <div class="form-text">大型目录可增加时间；每次仍只计算一个文件夹，范围 1-600 秒</div>
+   </div>
+   <fieldset class="mb-3 file-browser-settings">
+    <legend class="form-label"><i class="bi bi-folder2-open me-1"></i>文件浏览器</legend>
+    <div class="row g-2 mb-2">
+     <div class="col-md-6">
+      <div class="form-check form-switch">
+       <input class="form-check-input" type="checkbox" id="settFileDoubleClickOpen">
+       <label class="form-check-label" for="settFileDoubleClickOpen">双击打开</label>
+      </div>
+     </div>
+     <div class="col-md-6">
+      <div class="form-check form-switch">
+       <input class="form-check-input" type="checkbox" id="settFileShowCheckboxes">
+       <label class="form-check-label" for="settFileShowCheckboxes">显示选择框</label>
+      </div>
+     </div>
+    </div>
+    <div class="small text-muted mb-1">操作列</div>
+    <div class="file-setting-grid mb-2" id="settFileVisibleActions">
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="download"> 下载</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="delete"> 删除</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="run"> 运行</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="copy"> 复制</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="move"> 移动</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="favorite"> 收藏</label>
+    </div>
+    <div class="small text-muted mb-1">工具栏</div>
+    <div class="file-setting-grid" id="settFileVisibleToolbarItems">
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="parent"> 上一级</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="back"> 后退</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="forward"> 前进</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="home"> 主目录</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="refresh"> 刷新</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="upload"> 上传</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="newFolder"> 新建文件夹</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="folderSizes"> 文件夹大小</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="bookmarks"> 收藏夹</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="copy"> 复制</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="move"> 移动</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="favorite"> 收藏</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="download"> 下载</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="run"> 运行</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="delete"> 删除</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="sidebar"> 目录树</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="showHidden"> 隐藏文件</label>
+     <label class="form-check"><input class="form-check-input" type="checkbox" value="filter"> 筛选</label>
+    </div>
+   </fieldset>
+   <div class="mb-3">
+    <label class="form-label"><i class="bi bi-database me-1"></i>未压缩批次检查点阈值</label>
+    <div class="input-group">
+     <input type="number" class="form-control" id="settMaxCacheMB" min="0" max="10000" value="1000">
+     <span class="input-group-text">MB</span>
+    </div>
+    <div class="form-text">未压缩批次达到阈值后生成可回退的 gzip 检查点；0 表示关闭。历史不会再按日期自动删除。</div>
+   </div>
+   <div class="mb-3">
+    <label class="form-label"><i class="bi bi-person-lines-fill me-1"></i>历史任务追踪用户</label>
+    <input type="text" class="form-control" id="settHistoryTrackUsers" value="" placeholder="user,user2">
+    <div class="form-text">逗号分隔的用户名，这些用户的任务会被永久记录到历史任务中</div>
+   </div>
+   <div class="mb-3">
+    <label class="form-label"><i class="bi bi-terminal me-1"></i>本机集群用户名（实时日志采集）</label>
+    <input type="text" class="form-control" id="settClusterUsername" value="" placeholder="user">
+    <div class="form-text">当前用户在集群上的用户名，系统会周期性采集此用户运行中任务的 stdout/stderr 输出并在任务详情中自动刷新</div>
+   </div>
+   <div class="mb-3">
+    <div class="form-check form-switch">
+     <input class="form-check-input" type="checkbox" id="settGpuMonitorEnabled">
+     <label class="form-check-label" for="settGpuMonitorEnabled"><i class="bi bi-pci-card me-1"></i>采集 GPU 利用率与显存</label>
+    </div>
+    <div class="form-text">启用后，仅在带 nvidia-smi 的 GPU 节点上追加轻量 GPU 状态查询；关闭后远端不会执行 GPU 查询</div>
+   </div>
+   <div class="mb-3">
+    <div class="form-check form-switch">
+     <input class="form-check-input" type="checkbox" id="settNodeProcessMonitorEnabled">
+     <label class="form-check-label" for="settNodeProcessMonitorEnabled"><i class="bi bi-terminal me-1"></i>采集计算节点作业进程/命令</label>
+    </div>
+    <div class="input-group mt-2">
+     <span class="input-group-text">每节点最多</span>
+     <input type="number" class="form-control" id="settNodeProcessLimit" min="10" max="500" value="100">
+     <span class="input-group-text">个进程</span>
+    </div>
+    <div class="form-text">启用后，在现有计算节点采样中附带 Slurm 作业 cgroup 内的进程名、PID、CPU 与内存占用</div>
+   </div>
+   <div class="mb-3">
+    <div class="form-check form-switch">
+     <input class="form-check-input" type="checkbox" id="settLoginNodeAutoMonitorEnabled" aria-describedby="settLoginNodeAutoMonitorHelp">
+     <label class="form-check-label" for="settLoginNodeAutoMonitorEnabled">任务监控自动刷新</label>
+    </div>
+    <div class="form-text" id="settLoginNodeAutoMonitorHelp">进入任务监控后自动刷新，间隔可在任务监控页调整。</div>
+   </div>
+	   <div class="mb-3">
+	    <label class="form-label"><i class="bi bi-zoom-in me-1"></i>文件预览缩放步进</label>
+	    <div class="input-group">
+	     <input type="number" class="form-control" id="settPreviewZoomStep" min="1" max="50" value="10">
+	     <span class="input-group-text">%</span>
+	    </div>
+	    <div class="form-text">点击预览区加号/减号时每次变化的比例 (1-50)</div>
+	   </div>
+	   <hr>
+   <div class="mb-3">
+    <label class="form-label"><i class="bi bi-hdd-rack me-1"></i>节点显示与记录</label>
+    <div class="form-text mb-2">控制哪些节点在集群视图中显示以及是否记录其历史数据。取消记录可降低采集延迟。</div>
+    <div class="table-responsive" style="max-height:300px;overflow-y:auto">
+     <table class="table table-sm table-hover" id="nodeVisibilityTable">
+      <thead><tr><th>节点</th><th>分区</th><th style="width:60px">显示</th><th style="width:60px">记录</th></tr></thead>
+      <tbody id="nodeVisibilityBody"><tr><td colspan="4" class="text-muted text-center">等待数据加载...</td></tr></tbody>
+     </table>
+    </div>
+   </div>
+   <hr>
+   {% if remote_password_controls %}
+   <div class="mb-3 d-flex align-items-center justify-content-between gap-3">
+    <div class="form-label mb-0"><i class="bi bi-key me-1"></i>远程访问密码</div>
+    <button type="button" class="btn btn-sm btn-outline-info" onclick="openRemotePasswordModal()">
+     <i class="bi bi-pencil-square me-1"></i>更改密码
+    </button>
+   </div>
+   <hr>
+   {% endif %}
+   <div class="mb-2 d-flex align-items-center gap-2">
+    <button class="btn btn-outline-danger btn-sm" onclick="clearAllCache()">
+     <i class="bi bi-trash me-1"></i>清除运行时缓存
+    </button>
+    <span class="small text-muted" id="cacheStatsText">加载中...</span>
+   </div>
+  </div>
+  <div class="modal-footer py-1">
+   <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">取消</button>
+   <button class="btn btn-sm btn-primary" onclick="saveSettings()"><i class="bi bi-floppy me-1"></i>保存设置</button>
+  </div>
+ </div></div>
+</div>
+
+{% if remote_password_controls %}
+<div class="modal fade" id="remotePasswordModal" tabindex="-1" aria-hidden="true">
+ <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <form id="remotePasswordForm" onsubmit="changeRemotePassword(event)">
+   <div class="modal-header py-2">
+    <h5 class="modal-title"><i class="bi bi-key me-2 text-info"></i>更改远程访问密码</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+   </div>
+   <div class="modal-body">
+    <div class="mb-3">
+     <label class="form-label" for="remotePasswordNew">新密码</label>
+     <input type="password" class="form-control" id="remotePasswordNew" minlength="8" maxlength="256" autocomplete="new-password" required>
+    </div>
+    <div class="mb-0">
+     <label class="form-label" for="remotePasswordConfirm">确认新密码</label>
+     <input type="password" class="form-control" id="remotePasswordConfirm" minlength="8" maxlength="256" autocomplete="new-password" required>
+    </div>
+    <div class="alert alert-danger py-2 mt-3 mb-0 d-none" id="remotePasswordError" role="alert"></div>
+   </div>
+   <div class="modal-footer py-2">
+    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">取消</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="remotePasswordSubmit">
+     <i class="bi bi-check-lg me-1"></i>更新密码
+    </button>
+   </div>
+  </form>
+ </div></div>
+</div>
+{% endif %}
+
+<!-- File transactions: one bounded view for real progress, history and trash. -->
+<div class="modal fade" id="fileOperationModal" tabindex="-1" aria-hidden="true">
+ <div class="modal-dialog modal-xl modal-dialog-scrollable">
+  <div class="modal-content">
+   <div class="modal-header py-2">
+    <h5 class="modal-title"><i class="bi bi-arrow-left-right text-info me-2"></i>文件操作中心</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+   </div>
+   <div class="modal-body">
+    <section id="fileOperationProgress" class="border rounded p-3 mb-3 d-none" aria-live="polite">
+     <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+      <div>
+       <strong id="fileOperationProgressTitle">准备文件操作</strong>
+       <span class="small text-muted ms-2" id="fileOperationProgressState"></span>
+      </div>
+      <button class="btn btn-sm btn-outline-warning d-none" id="btnFileOperationCancel" type="button" onclick="cancelActiveFileOperation()"><i class="bi bi-stop-circle me-1"></i>取消</button>
+     </div>
+     <div class="progress" role="progressbar" aria-label="文件操作实际进度" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress-bar progress-bar-striped progress-bar-animated" id="fileOperationProgressBar" style="width:0%">0%</div>
+     </div>
+     <div class="small text-muted mt-2" id="fileOperationProgressDetail">等待预检...</div>
+    </section>
+    <ul class="nav nav-tabs mb-3" role="tablist">
+     <li class="nav-item"><button class="nav-link active" id="fileOpsHistoryTab" data-bs-toggle="tab" data-bs-target="#fileOpsHistoryPane" type="button" role="tab">最近 10 次</button></li>
+     <li class="nav-item"><button class="nav-link" id="fileOpsTrashTab" data-bs-toggle="tab" data-bs-target="#fileOpsTrashPane" type="button" role="tab">回收站</button></li>
+    </ul>
+    <div class="tab-content">
+     <div class="tab-pane fade show active" id="fileOpsHistoryPane" role="tabpanel">
+      <div class="table-responsive">
+       <table class="table table-sm align-middle">
+        <thead><tr><th>时间</th><th>操作</th><th>状态</th><th>数据量</th><th>来源 / 目的</th><th>操作</th></tr></thead>
+        <tbody id="fileOperationHistoryBody"><tr><td colspan="6" class="text-muted text-center">加载中...</td></tr></tbody>
+       </table>
+      </div>
+     </div>
+     <div class="tab-pane fade" id="fileOpsTrashPane" role="tabpanel">
+      <div class="table-responsive">
+       <table class="table table-sm align-middle">
+        <thead><tr><th>删除时间</th><th>目标</th><th>原路径</th><th>大小</th><th>操作</th></tr></thead>
+        <tbody id="fileTrashBody"><tr><td colspan="5" class="text-muted text-center">加载中...</td></tr></tbody>
+       </table>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+ </div>
+</div>
+
+<!-- Offline backlog decision: hidden unless a reconnect exposes protected data. -->
+<div class="modal fade" id="backlogDecisionModal" tabindex="-1" aria-hidden="true">
+ <div class="modal-dialog modal-dialog-centered">
+  <div class="modal-content">
+   <div class="modal-header py-2">
+    <h5 class="modal-title"><i class="bi bi-clock-history text-warning me-2"></i>离线积压待处理</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="暂不处理"></button>
+   </div>
+   <div class="modal-body">
+    <div class="alert alert-warning py-2 small">
+     Cluster Agent 在断联期间保留了历史。选择前不会越过这些记录，也不会删除 Agent 上的副本。
+    </div>
+    <dl class="row small mb-2">
+     <dt class="col-5">记录 / batch</dt><dd class="col-7" id="backlogCounts">-</dd>
+     <dt class="col-5">压缩大小</dt><dd class="col-7" id="backlogBytes">-</dd>
+     <dt class="col-5">Sequence</dt><dd class="col-7" id="backlogRange">-</dd>
+     <dt class="col-5">采样时间</dt><dd class="col-7" id="backlogTimes">-</dd>
+     <dt class="col-5">节点本地保护</dt><dd class="col-7" id="backlogProtection">-</dd>
+     <dt class="col-5">预计回写</dt><dd class="col-7" id="backlogEstimate">-</dd>
+    </dl>
+    <div class="text-danger small">
+     “丢弃”会先在本地永久记录缺口，再允许 Agent 删除对应副本；下一次 Agent 重启后该段历史不可恢复，图表会保留断点。
+    </div>
+    <div class="alert alert-info py-2 small d-none" id="backlogRecoveryNotice"></div>
+    <div class="small text-danger mt-2 d-none" id="backlogActionError"></div>
+   </div>
+   <div class="modal-footer py-2">
+    <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">暂不处理</button>
+    <button class="btn btn-sm btn-outline-danger" id="btnBacklogDiscard" onclick="discardBacklog()">
+     <i class="bi bi-scissors me-1"></i>丢弃并记录缺口
+    </button>
+    <button class="btn btn-sm btn-primary" id="btnBacklogReplay" onclick="replayBacklog()">
+     <i class="bi bi-arrow-repeat me-1"></i>顺序回写
+    </button>
+   </div>
+  </div>
+ </div>
+</div>
+
+<!-- Cluster backend manager -->
+<div class="modal fade" id="clusterBackendModal" tabindex="-1" aria-hidden="true">
+ <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+  <div class="modal-content cluster-backend-manager">
+   <div class="modal-header py-2">
+    <h5 class="modal-title"><i class="bi bi-hdd-network me-2 text-info"></i>集群后端</h5>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+   </div>
+   <div class="modal-body">
+    <div class="cluster-backend-status" id="clusterBackendStatusBand" role="status" aria-live="polite">
+     <span class="cluster-backend-status-icon" id="clusterBackendStatusIcon"><i class="bi bi-wifi-off"></i></span>
+     <span>
+      <strong id="clusterBackendState">离线</strong>
+      <small id="clusterBackendReason">未连接集群后端</small>
+      <small class="text-secondary" id="clusterBackendFreshness">正在读取最新状态</small>
+     </span>
+    </div>
+
+    <div class="d-flex align-items-center justify-content-between gap-3 mt-2 small">
+     <span class="text-secondary" id="clusterBackendCheckResult" role="status">尚未主动检测</span>
+     <button class="btn btn-sm btn-outline-info flex-shrink-0" id="clusterBackendCheckBtn"
+             type="button" onclick="runClusterBackendCommand('check')">
+      <i class="bi bi-activity me-1"></i>检测后端
+     </button>
+    </div>
+
+    <div class="cluster-backend-facts" aria-label="后端运行信息">
+     <div><span>计算节点</span><strong id="clusterBackendNode">-</strong></div>
+     <div><span>Agent Job</span><strong id="clusterBackendJob">-</strong></div>
+     <div><span>运行时间</span><strong id="clusterBackendRuntime">-</strong></div>
+     <div><span>剩余时限</span><strong id="clusterBackendRemaining">-</strong></div>
+     <div><span>自动续接</span><strong id="clusterBackendRenewal">-</strong></div>
+     <div><span>Agent 版本</span><strong id="clusterBackendRelease">-</strong></div>
+    </div>
+
+    <div class="cluster-backend-operation d-none" id="clusterBackendOperation">
+     <div class="d-flex justify-content-between gap-2 mb-1 small">
+      <span id="clusterBackendOperationText">准备连接</span>
+      <span id="clusterBackendOperationPercent">0%</span>
+     </div>
+     <div class="progress" role="progressbar" aria-label="后端操作进度" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress-bar progress-bar-striped progress-bar-animated" id="clusterBackendOperationBar" style="width:0%"></div>
+     </div>
+    </div>
+
+    <section class="cluster-backend-handoff" id="clusterBackendHandoff"
+             aria-labelledby="clusterBackendHandoffTitle" aria-live="polite">
+     <div class="cluster-backend-handoff-header">
+      <strong id="clusterBackendHandoffTitle"><i class="bi bi-diagram-3 me-2"></i>无缝交接</strong>
+      <span id="clusterBackendHandoffState"><i class="bi bi-clock-history me-1"></i>等待后端</span>
+     </div>
+     <div class="cluster-backend-handoff-flow">
+      <div class="cluster-backend-handoff-endpoint">
+       <span id="clusterBackendHandoffCurrentLabel">当前后端</span>
+       <strong id="clusterBackendHandoffCurrentJob">-</strong>
+       <small id="clusterBackendHandoffCurrentMeta">-</small>
+      </div>
+      <div class="cluster-backend-handoff-switch">
+       <i class="bi bi-arrow-right" aria-hidden="true"></i>
+       <span>
+        <strong id="clusterBackendHandoffExpected">尚未安排</strong>
+        <small id="clusterBackendHandoffDependency">-</small>
+       </span>
+      </div>
+      <div class="cluster-backend-handoff-endpoint">
+       <span id="clusterBackendHandoffSuccessorLabel">续接后端</span>
+       <strong id="clusterBackendHandoffSuccessorJob">-</strong>
+       <small id="clusterBackendHandoffSuccessorMeta">-</small>
+      </div>
+     </div>
+     <div class="cluster-backend-handoff-footer">
+      <small id="clusterBackendHandoffDetail">启动后端后可安排续接任务</small>
+      <div class="cluster-backend-handoff-actions">
+       <button class="btn btn-sm btn-outline-danger d-none" id="clusterBackendCancelSuccessorBtn"
+               type="button" onclick="runClusterBackendCommand('cancel_successor')">
+        <i class="bi bi-x-circle me-1"></i><span>取消续接任务</span>
+       </button>
+       <button class="btn btn-sm btn-outline-info" id="clusterBackendSuccessorBtn" type="button"
+               onclick="runClusterBackendCommand('successor')" disabled>
+        <i class="bi bi-send-plus me-1"></i><span>立即提交续接任务</span>
+       </button>
+      </div>
+     </div>
+    </section>
+
+    <fieldset class="cluster-backend-config" id="clusterBackendConfig">
+     <legend id="clusterBackendConfigLegend">启动配置</legend>
+     <div class="row g-2">
+      <div class="col-md-4">
+       <label class="form-label" for="clusterBackendPartitionInput">Slurm 分区</label>
+       <select class="form-select form-select-sm" id="clusterBackendPartitionInput">
+        <option value="servicelow" selected>servicelow · svc01 · 最长10天</option>
+        <option value="batchlow">batchlow · batch01-batch10 · 最长3天</option>
+        <option value="cpulow">cpulow · cpu01-cpu04 · 最长1天</option>
+        <option value="cpuhigh">cpuhigh · cpu01-cpu04 · 最长3天</option>
+        <option value="debuglow">debuglow · debug01-debug02 · 最长1天</option>
+        <option value="accelerated">accelerated · accel01 · 最长3天</option>
+       </select>
+      </div>
+      <div class="col-md-4">
+       <label class="form-label" for="clusterBackendNodeInput">计算节点</label>
+       <select class="form-select form-select-sm font-monospace" id="clusterBackendNodeInput">
+        <option value="svc01" selected>svc01</option>
+       </select>
+      </div>
+      <div class="col-md-4">
+       <label class="form-label" for="clusterBackendWalltimeInput">运行时限</label>
+       <select class="form-select form-select-sm" id="clusterBackendWalltimeInput">
+        <option value="0-01:00:00">1小时</option>
+        <option value="0-04:00:00">4小时</option>
+        <option value="0-08:00:00">8小时</option>
+        <option value="0-12:00:00">12小时</option>
+        <option value="0-23:50:00">23小时50分</option>
+        <option value="2-23:50:00">2天23小时50分</option>
+        <option value="9-23:50:00" selected>9天23小时50分 · 推荐</option>
+       </select>
+      </div>
+     </div>
+     <div class="form-check form-switch mt-3 mb-0">
+      <input class="form-check-input" type="checkbox" role="switch" id="clusterBackendAutoRenew" checked>
+      <label class="form-check-label" for="clusterBackendAutoRenew">自动续接与故障恢复</label>
+     </div>
+    </fieldset>
+   </div>
+   <div class="modal-footer cluster-backend-actions py-2">
+    <button class="btn btn-sm btn-outline-warning d-none" id="clusterBackendCancelBtn" type="button"
+            onclick="runClusterBackendCommand('cancel')"><i class="bi bi-x-circle me-1"></i>取消操作</button>
+    <button class="btn btn-sm btn-outline-secondary d-none" id="clusterBackendDisconnectBtn" type="button"
+            onclick="runClusterBackendCommand('disconnect')"><i class="bi bi-plug me-1"></i>断开</button>
+    <button class="btn btn-sm btn-outline-info d-none" id="clusterBackendReconnectBtn" type="button"
+            onclick="runClusterBackendCommand('reconnect')"><i class="bi bi-arrow-repeat me-1"></i>重新连接</button>
+    <button class="btn btn-sm btn-outline-danger d-none" id="clusterBackendStopBtn" type="button"
+            onclick="runClusterBackendCommand('stop')"><i class="bi bi-stop-circle me-1"></i>停止后端</button>
+    <button class="btn btn-sm btn-outline-danger d-none" id="clusterBackendForceStopBtn" type="button"
+            onclick="runClusterBackendCommand('force-stop')"><i class="bi bi-x-octagon me-1"></i>强制结束后端</button>
+     <button class="btn btn-sm btn-primary d-none" id="clusterBackendSwitchBtn" type="button"
+             onclick="runClusterBackendCommand('switch')"><i class="bi bi-arrow-left-right me-1"></i><span>切换到所选后端</span></button>
+     <button class="btn btn-sm btn-primary d-none" id="clusterBackendConnectBtn" type="button"
+            onclick="runClusterBackendCommand('connect')"><i class="bi bi-play-fill me-1"></i><span>启动后端</span></button>
+   </div>
+  </div>
+ </div>
+</div>
+
+<script src="/static/vendor/bootstrap/5.3.3/bootstrap.bundle.min.js"></script>
+<script src="/static/vendor/echarts/5.5.0/echarts.min.js"></script>
+<script>window.FILE_BROWSER_ROOT = {{ file_browser_root | tojson }}; window.INITIAL_FILE_TARGETS = {{ file_targets | tojson }};</script>
+<script src="/static/js/search_query.js?v=1"></script>
+<script src="/static/js/code_highlight.js?v=1"></script>
+<script src="/static/vendor/ace/1.44.0/ace.js"></script>
+<script src="/static/vendor/ace/1.44.0/theme-tomorrow_night_blue.js"></script>
+<script src="/static/vendor/ace/1.44.0/mode-text.js"></script>
+<script src="/static/vendor/ace/1.44.0/mode-sh.js"></script>
+<script src="/static/vendor/ace/1.44.0/mode-python.js"></script>
+<script src="/static/vendor/ace/1.44.0/mode-json.js"></script>
+<script src="/static/vendor/ace/1.44.0/mode-javascript.js"></script>
+<script src="/static/vendor/ace/1.44.0/mode-css.js"></script>
+<script src="/static/vendor/ace/1.44.0/mode-html.js"></script>
+<script src="/static/vendor/ace/1.44.0/mode-markdown.js"></script>
+<script src="/static/vendor/ace/1.44.0/mode-yaml.js"></script>
+<script src="/static/js/code_editor.js?v=3"></script>
+<script src="/static/js/file_manager.js?v=2"></script>
+<script src="/static/js/markdown_preview.js?v=7"></script>
+<script src="/static/js/memory_presentation.js?v=1"></script>
+<script src="/static/js/chart_history.js?v=1"></script>
+<script src="/static/js/usage_stats.js?v=4"></script>
+<script src="/static/js/app.js?v=121"></script>
+<script src="/static/js/mobile.js?v=2"></script>
+</body>
+</html>

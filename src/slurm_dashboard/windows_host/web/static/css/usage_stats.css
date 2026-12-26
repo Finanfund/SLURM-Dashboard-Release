@@ -1,0 +1,337 @@
+#tabUsage {
+  --usage-border: rgba(151, 168, 215, 0.27);
+  --usage-surface: rgba(12, 14, 32, 0.53);
+  --usage-header: rgba(113, 133, 195, 0.10);
+}
+
+.usage-toolbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.7rem;
+  padding: 0.42rem 0.35rem 0.85rem;
+}
+
+.usage-title {
+  margin: 0 0.65rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.usage-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.usage-toolbar .btn,
+.usage-toolbar .form-select {
+  min-height: 34px;
+  border-color: var(--usage-border);
+  color: var(--text-primary);
+}
+
+.usage-toolbar .btn:hover {
+  background-color: rgba(78, 140, 255, 0.12);
+  border-color: var(--accent-blue);
+}
+
+.usage-toolbar .btn[aria-pressed="true"] {
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+  background-color: rgba(13, 202, 240, 0.05);
+}
+
+#usageDatesButton {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding-inline: 0.65rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.usage-date-menu.show {
+  display: grid;
+  gap: 0.32rem;
+  inline-size: min(17rem, calc(100vw - 2rem));
+  padding: 0.75rem;
+}
+
+.usage-date-menu input {
+  margin-bottom: 0.35rem;
+}
+
+.usage-date-menu button {
+  justify-self: end;
+}
+
+.usage-granularity {
+  width: auto;
+}
+
+.usage-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.1rem 1px 0.8rem;
+}
+
+.usage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(15rem, 2fr);
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.usage-panel {
+  min-width: 0;
+  border: 1px solid var(--usage-border);
+  border-radius: 7px;
+  background: var(--usage-surface);
+}
+
+.usage-panel-header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.7rem;
+  padding: 0.62rem 1rem;
+  border-bottom: 1px solid var(--usage-border);
+  border-radius: 6px 6px 0 0;
+  background: var(--usage-header);
+  font-size: 0.9rem;
+}
+
+.usage-chart-header {
+  column-gap: 1.35rem;
+}
+
+.usage-panel-header h2,
+.usage-plot h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.usage-panel-header strong {
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-users-header {
+  justify-content: space-between;
+}
+
+.usage-plot {
+  padding: 0.8rem 0.45rem 0.2rem;
+}
+
+.usage-plot + .usage-plot {
+  border-top: 1px solid var(--usage-border);
+}
+
+.usage-plot h3 {
+  margin-inline: 0.55rem;
+}
+
+.usage-chart {
+  height: clamp(230px, 31vh, 340px);
+}
+
+.usage-users-scroll {
+  max-height: clamp(16rem, 63vh, 39rem);
+  overflow: auto;
+  padding: 0.1rem 0.3rem 0.25rem;
+}
+
+.usage-users-table,
+.usage-data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-users-table th,
+.usage-users-table td,
+.usage-data-table th,
+.usage-data-table td {
+  padding: 0.45rem 0.65rem;
+  border-bottom: 1px solid var(--usage-border);
+}
+
+.usage-users-table thead th,
+.usage-data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #121426;
+  font-weight: 600;
+}
+
+.usage-users-table th:last-child,
+.usage-users-table td:last-child,
+.usage-data-table th:not(:first-child),
+.usage-data-table td:not(:first-child) {
+  text-align: right;
+}
+
+.usage-users-table tbody tr {
+  cursor: pointer;
+}
+
+.usage-sort-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.usage-sort-button i {
+  margin-inline-start: 0.25rem;
+  color: var(--text-secondary);
+}
+
+.usage-sort-button:hover i,
+.usage-sort-button:focus-visible i,
+.usage-users-table th[aria-sort="ascending"] i,
+.usage-users-table th[aria-sort="descending"] i {
+  color: var(--accent-cyan);
+}
+
+.usage-users-table tbody tr:hover > * {
+  background-color: rgba(78, 140, 255, 0.10);
+}
+
+.usage-users-table tbody tr.is-selected > * {
+  background-color: rgba(78, 140, 255, 0.23);
+  box-shadow: inset 0 1px var(--accent-blue);
+  border-bottom-color: var(--accent-blue);
+}
+
+.usage-users-table tbody tr:last-child:not(.is-selected) > * {
+  border-bottom-color: transparent;
+}
+
+.usage-users-table tbody th {
+  padding: 0;
+  text-align: left;
+}
+
+.usage-user-button {
+  display: flex;
+  align-items: baseline;
+  gap: 0.38rem;
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.usage-user-button:focus-visible,
+.usage-data summary:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: -2px;
+}
+
+.usage-notice,
+.usage-chart-message {
+  padding: 1rem;
+  color: var(--text-secondary);
+}
+
+.usage-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  border: 1px solid var(--usage-border);
+  border-radius: 7px;
+  background: var(--usage-surface);
+}
+
+.usage-notice[data-state="error"] {
+  color: var(--bs-warning-text-emphasis);
+}
+
+.usage-footer {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  margin-top: auto;
+  padding-inline: 0.35rem;
+  color: var(--text-secondary);
+}
+
+.usage-source {
+  margin: 0;
+}
+
+.usage-data summary {
+  cursor: pointer;
+  width: max-content;
+  padding: 0.2rem;
+}
+
+.usage-data[open] {
+  flex-basis: 100%;
+}
+
+.usage-data-scroll {
+  max-height: 16rem;
+  overflow: auto;
+  border: 1px solid var(--usage-border);
+  border-radius: 6px;
+}
+
+@media (max-width: 767px) {
+  .usage-toolbar {
+    padding-inline: 0;
+  }
+
+  .usage-title {
+    display: none;
+  }
+
+  .usage-toolbar .btn,
+  .usage-toolbar .form-select,
+  .usage-user-button {
+    min-height: 44px;
+  }
+
+  #tabUsage .usage-workspace {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .usage-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .usage-chart {
+    height: clamp(195px, 29dvh, 260px);
+  }
+
+  .usage-users-scroll {
+    max-height: 17rem;
+  }
+
+  .usage-data summary {
+    min-height: 44px;
+    padding-block: 0.7rem;
+  }
+}

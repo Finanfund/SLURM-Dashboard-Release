@@ -1,0 +1,2 @@
+recursive-include src/slurm_dashboard/windows_host/web *
+recursive-include src/slurm_dashboard/cluster_agent/probes *.sh

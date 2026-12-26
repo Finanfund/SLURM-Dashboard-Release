@@ -1,0 +1,28 @@
+#!/bin/sh
+# Immutable-release launcher.  It intentionally uses only the bundled CPython.
+set -eu
+
+BUNDLE_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+PROCESS_UID=$(id -u)
+RUNTIME_ROOT=${SLURM_DASHBOARD_RUNTIME_ROOT:-"/var/tmp/${PROCESS_UID}/slurm-dashboard-local"}
+
+case "$RUNTIME_ROOT" in
+  "/var/tmp/${PROCESS_UID}/slurm-dashboard-local" | \
+  "/var/tmp/${PROCESS_UID}/slurm-dashboard-local/"*) ;;
+  *)
+    echo "refusing a runtime root outside /var/tmp/<uid>/slurm-dashboard-local/" >&2
+    exit 64
+    ;;
+esac
+
+PYTHON="$BUNDLE_DIR/runtime/bin/python3"
+if [ ! -x "$PYTHON" ]; then
+  echo "embedded CPython is missing or not executable: $PYTHON" >&2
+  exit 70
+fi
+
+unset PYTHONHOME PYTHONPATH CONDA_PREFIX CONDA_DEFAULT_ENV VIRTUAL_ENV
+export PYTHONNOUSERSITE=1
+export PYTHONPATH="$BUNDLE_DIR/app:$BUNDLE_DIR/vendor"
+
+exec "$PYTHON" -B -m slurm_dashboard.cluster_agent.cli --runtime-root "$RUNTIME_ROOT" "$@"

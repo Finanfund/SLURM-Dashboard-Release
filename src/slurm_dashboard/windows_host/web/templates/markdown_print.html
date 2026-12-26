@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>{{ title }}</title>
+ <link rel="stylesheet" href="/static/css/style.css?v=49">
+</head>
+<body class="markdown-print-page">
+ <main id="markdownPrintContent" class="markdown-preview" aria-label="Markdown PDF content"></main>
+ <script src="/static/js/code_highlight.js?v=1"></script>
+ <script src="/static/js/markdown_preview.js?v=7"></script>
+ <script>
+  (function() {
+   "use strict";
+   var token = {{ token | tojson }};
+   var documentPath = {{ document.path | tojson }};
+   var target = {{ document.target | tojson }};
+   var content = {{ document.content | tojson }};
+   var container = document.getElementById("markdownPrintContent");
+   window.__dashboardPrintState = {done: false, error: ""};
+
+   function waitForImages() {
+    var images = Array.prototype.slice.call(container.querySelectorAll("img"));
+    return Promise.all(images.map(function(image) {
+     if (image.complete) return Promise.resolve();
+     return new Promise(function(resolve) {
+      var settled = false;
+      var finish = function() {
+       if (settled) return;
+       settled = true;
+       resolve();
+      };
+      image.addEventListener("load", finish, {once: true});
+      image.addEventListener("error", finish, {once: true});
+      setTimeout(finish, 15000);
+     });
+    }));
+   }
+
+   function settleLayout() {
+    var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+    return Promise.all([fonts, waitForImages()]).then(function() {
+     return new Promise(function(resolve) {
+      requestAnimationFrame(function() { requestAnimationFrame(resolve); });
+     });
+    });
+   }
+
+   DashboardMarkdown.render(container, content, {
+    documentPath: documentPath,
+    target: target,
+    eagerImages: true,
+    assetUrl: function(path) {
+     return "/_internal/markdown-print/" + encodeURIComponent(token) +
+      "/asset?path=" + encodeURIComponent(path);
+    },
+    openLocal: function() {},
+    isCurrent: function() { return true; }
+   }).then(settleLayout).then(function() {
+    window.__dashboardPrintState.done = true;
+   }).catch(function(error) {
+    window.__dashboardPrintState.error = error && error.message ? error.message : String(error);
+    window.__dashboardPrintState.done = true;
+   });
+  })();
+ </script>
+</body>
+</html>
