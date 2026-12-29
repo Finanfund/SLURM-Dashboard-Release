@@ -10,7 +10,7 @@
 
 [观看五段操作录屏（MP4，无声，中文字幕）](docs/media/v21-walkthrough.mp4) · [节点详情](docs/media/v21-node.png) · [核时统计](docs/media/v21-usage.png) · [Markdown 预览](docs/media/v21-files.png)
 
-<!-- inline-demo-0 -->
+https://github.com/user-attachments/assets/e6bb3079-25a7-490b-9341-3ec7c1a75747
 
 
 [![节点详情：左侧卡片列出示例节点的分配资源，右侧折线分别显示 CPU 和内存的历史采样。](https://raw.githubusercontent.com/Finanfund/SLURM-Dashboard-Release/main/docs/media/v21-node.png)](docs/media/v21-node.png)
