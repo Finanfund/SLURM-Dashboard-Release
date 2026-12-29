@@ -10,6 +10,9 @@
 
 [观看五段操作录屏（MP4，无声，中文字幕）](docs/media/v21-walkthrough.mp4) · [节点详情](docs/media/v21-node.png) · [核时统计](docs/media/v21-usage.png) · [Markdown 预览](docs/media/v21-files.png)
 
+https://github.com/user-attachments/assets/e6bb3079-25a7-490b-9341-3ec7c1a75747
+
+
 [![节点详情：左侧卡片列出示例节点的分配资源，右侧折线分别显示 CPU 和内存的历史采样。](https://raw.githubusercontent.com/Finanfund/SLURM-Dashboard-Release/main/docs/media/v21-node.png)](docs/media/v21-node.png)
 
 录屏使用 **v21 公开版前端和合成数据**，没有连接真实的 Slurm 集群。先打开后端状态，看看 Windows Host 从哪个 Linux Agent 接收采样；再点开一个节点，对照已分配的 CPU 核数与实际占用曲线。后半段在已归档作业里搜索样例名、切换用户比较每日和累计核时，最后在文件管理器里直接读一份示例运行手册。画面里的用户、作业和文件都是虚构的；演示不提交作业，也不读写个人文件。
